@@ -318,6 +318,19 @@ a {
   flex: 1;
   display: grid;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.row .tr {
+  display: none;
+}
+.row.open .tr {
+  display: block;
 }
 .row .en {
   font-weight: 500;
@@ -437,6 +450,17 @@ label.switch {
 }
 .big {
   font-size: 1.4rem;
+}
+.sit {
+  font-size: 1.05rem;
+  margin: 0.4rem 0;
+}
+.veil {
+  font-size: 0.95rem;
+  text-decoration: underline dotted;
+}
+.en-opts .opt {
+  font-size: 1.05rem;
 }
 .note {
   text-align: left;

@@ -139,4 +139,47 @@ test('seri: üst üste günler', () => {
   assert.strictEqual(s.n, 1);
 });
 
+test('Türkçe ipucu adım adım geri çekilir: çeviri → durum → karşı tarafın sözü', () => {
+  for (const s of D.SCENES) {
+    const ens = new Set(s.cards.map(c => c.en));
+    for (const f of ['sit', 'cue', 'reply'])
+      for (const en of Object.keys(s.extra[f]))
+        assert.ok(ens.has(en), `${s.key}.${f}: "${en}" kart değil`);
+    for (const c of s.cards) {
+      if (c.who === 'me') assert.ok(c.sit, 'durum eksik: ' + c.en);
+      else assert.ok(!c.sit && !c.cue, 'sana söylenen kartta durum olmaz: ' + c.en);
+      if (c.reply) assert.ok(c.who === 'them' && c.reply.length >= 1, c.en);
+    }
+  }
+  const c = cards.find(x => x.en === 'Can I have a window seat?');
+  assert.strictEqual(c.cue, 'Window or aisle?');
+  assert.strictEqual(R.cueMode(c, { box: 1 }), 'tr');
+  assert.strictEqual(R.cueMode(c, { box: 2 }), 'sit');
+  assert.strictEqual(R.cueMode(c, { box: 4 }), 'cue');
+  const own = { who: 'me', en: 'We make software.', tr: 'Yazılım yapıyoruz.', sit: '', cue: '' };
+  assert.strictEqual(R.cueMode(own, { box: 5 }), 'tr');
+  // diyalogdan türetilen ipucu
+  assert.strictEqual(
+    cards.find(x => x.en === 'Is it far from here?').cue,
+    'Take the number 5 bus. The stop is over there.'
+  );
+});
+
+test('sana söylenen kart oturunca İngilizce cevap seçilir; öteki doğru cevaplar çeldirici olmaz', () => {
+  const q = cards.find(x => x.en === "What's the purpose of your visit?");
+  assert.strictEqual(R.exercise(q, { met: true, box: 1 }), 'hear');
+  assert.strictEqual(R.exercise(q, { met: true, box: 2 }), 'reply');
+  const noReply = cards.find(x => x.en === "It's on your right.");
+  assert.strictEqual(R.exercise(noReply, { met: true, box: 4 }), 'hear');
+  const pool = cards.filter(x => x.who === 'me');
+  const rnd = R.rng(11);
+  for (const c of cards.filter(x => x.reply)) {
+    const o = R.replyOptions(c, pool, rnd, 4);
+    assert.strictEqual(o.length, 4, c.en);
+    assert.strictEqual(new Set(o).size, 4);
+    assert.ok(o.includes(c.reply[0]));
+    for (const alt of c.reply.slice(1)) assert.ok(!o.includes(alt), c.en + ' → ' + alt);
+  }
+});
+
 console.log(`\n${passed} test geçti.`);

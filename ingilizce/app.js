@@ -90,7 +90,7 @@
         null
       );
     },
-    say(text, slow) {
+    say(text, slow, onend) {
       if (!this.ok || !text) return;
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
@@ -98,6 +98,7 @@
       if (v) u.voice = v;
       u.lang = v ? v.lang : 'en-US';
       u.rate = S.settings.rate * (slow ? 0.7 : 1);
+      if (onend) u.onend = u.onerror = onend;
       speechSynthesis.speak(u);
     }
   };
@@ -285,6 +286,7 @@
         <ul>
           <li><b>Tek kelime değil, kalıp.</b> “Can I have…?” gibi hazır cümleler konuşurken düşünme yükünü alır.</li>
           <li><b>Önce sen hatırla.</b> Cevabı görmeden söylemeye çalışmak bağı en çok güçlendiren şey.</li>
+          <li><b>Türkçe zamanla geri çekilir.</b> Önce çeviri, kart oturunca yalnız durum, en sonda karşındakinin İngilizce sözü. Amaç kafanda çevirmeden cevap vermek.</li>
           <li><b>Unutmak üzereyken tekrar.</b> Bildiğin kart 1, 3, 7, 14… gün sonra döner; bilemediğin hemen döner.</li>
           <li><b>Dinleyip anlamak ayrı bir beceri.</b> Seyahatte zor olan çoğu zaman sana sorulanı anlamak; “sana söylenir” kartları bunun için.</li>
           <li><b>Her gün az.</b> Günde 10 dakika, haftada bir 2 saatten iyi; uyku öğrendiğini pekiştirir.</li>
@@ -318,7 +320,7 @@
         sc.key === 'mine'
           ? `<button class="btn icon ghost" data-del="${esc(c.id)}" aria-label="Sil">✕</button>`
           : '';
-      return `<li class="row ${c.who}">${play(c.en)}<div class="row-txt"><span class="en">${esc(c.en)}</span><span class="tr">${esc(c.tr)}</span></div>${dots}${del}</li>`;
+      return `<li class="row ${c.who}">${play(c.en)}<button class="row-txt" data-peek aria-expanded="false"><span class="en">${esc(c.en)}</span><span class="tr">${esc(c.tr)}</span></button>${dots}${del}</li>`;
     };
     const me = sc.cards.filter(c => c.who === 'me'),
       them = sc.cards.filter(c => c.who === 'them');
@@ -341,6 +343,7 @@
         ${sc.dialog.length ? `<a class="btn ${hasWork ? '' : 'glow'}" href="#rol/${sc.key}">🎭 Rol yap</a>` : ''}
       </div>
       ${addForm}
+      ${sc.cards.length ? '<p class="muted small">Anlamını önce kendin tahmin et; Türkçesi için cümleye dokun.</p>' : ''}
       ${me.length ? `<h2>Sen söylersin</h2><ul class="list">${me.map(row).join('')}</ul>` : ''}
       ${them.length ? `<h2>Sana söylenir</h2><ul class="list">${them.map(row).join('')}</ul>` : ''}
       ${!sc.cards.length ? '<p class="muted">Henüz cümle yok. Fuarda kendini ve işini anlatacağın 3–5 cümleyle başla.</p>' : ''}
@@ -437,9 +440,19 @@
       if (E.kind === 'build') Object.assign(E, { pool: R.tiles(card.en, rnd), placed: [] });
       if (E.kind === 'hear') {
         const pool = allCards().filter(c => c.who === 'them' && c.id !== id);
-        E.opts = R.options(card, pool, rnd, 4);
+        Object.assign(E, { opts: R.options(card, pool, rnd, 4), answer: card.tr });
       }
-      E.autoplay = E.kind === 'meet' || E.kind === 'hear';
+      if (E.kind === 'reply') {
+        const pool = allCards().filter(c => c.who === 'me');
+        Object.assign(E, { opts: R.replyOptions(card, pool, rnd, 4), answer: card.reply[0] });
+      }
+      if (E.kind === 'say') E.mode = R.cueMode(card, st);
+      E.autoplay =
+        E.kind === 'meet' || E.kind === 'hear' || E.kind === 'reply'
+          ? card.en
+          : E.mode === 'cue'
+            ? card.cue
+            : '';
     }
     const pct = Math.round((T.pos / T.queue.length) * 100);
     const head = `<header class="top sess-top">
@@ -447,12 +460,19 @@
         <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
         <span class="muted small">${T.pos + 1}/${T.queue.length}</span>
       </header>`;
-    const body = { meet: exMeet, build: exBuild, say: exSay, hear: exHear }[E.kind](card);
+    const body = { meet: exMeet, build: exBuild, say: exSay, hear: exChoice, reply: exChoice }[
+      E.kind
+    ](card);
     $app.innerHTML = head + `<section class="ex card" data-kind="${E.kind}">${body}</section>`;
     wireEx(card);
     if (E.autoplay) {
-      E.autoplay = false;
-      setTimeout(() => TTS.say(card.en), 250);
+      const text = E.autoplay,
+        meet = E.kind === 'meet';
+      E.autoplay = '';
+      // Tanışırken Türkçe hemen görünmez: önce İngilizceyi duy, anlamını tahmin et.
+      const reveal = () => setTimeout(() => showTr(id, E && E.pos), 700);
+      setTimeout(() => TTS.say(text, false, meet ? reveal : null), 250);
+      if (meet) setTimeout(() => showTr(id, E && E.pos), TTS.ok ? 7000 : 2500);
     }
     const next = $app.querySelector('.next');
     if (next) next.focus({ preventScroll: true });
@@ -469,11 +489,17 @@
     return `<p class="diff">${diffHtml(E.heard)}</p><p class="muted small">Duyduğum: “${esc(E.heard.said)}”</p>`;
   }
 
-  // Yeni kartla tanış: duy, oku, istersen söyle.
+  function showTr(id, pos) {
+    if (!E || E.id !== id || E.pos !== pos || E.trShown || E.kind !== 'meet') return;
+    E.trShown = true;
+    render();
+  }
+
+  // Yeni kartla tanış: duy, anlamını tahmin et, sonra Türkçesini gör; istersen söyle.
   function exMeet(c) {
     return `<p class="kind">Yeni · ${whoLabel(c)}</p>
       <p class="en big">${esc(c.en)}</p>
-      <p class="tr">${esc(c.tr)}</p>
+      ${E.trShown ? `<p class="tr">${esc(c.tr)}</p>` : '<p class="tr"><button class="linkbtn veil" data-act="tr">Anlamı ne? Tahmin et · göster</button></p>'}
       <div class="actions center">${play(c.en)}${playSlow(c.en)}${micBtn()}</div>
       ${heardHtml()}
       ${noteHtml(c)}
@@ -523,6 +549,7 @@
     else if (shown)
       actions = `<p class="en big">${esc(c.en)}</p>
         <div class="actions center">${play(c.en)}${playSlow(c.en)}</div>
+        ${E.mode === 'cue' ? '<p class="muted small">Başka doğru cevaplar da olabilir; anlamı aynıysa doğru say.</p>' : ''}
         <p class="muted small">Doğru söylemiş miydin?</p>
         <div class="actions center">
           <button class="btn ok" data-act="self-ok">✓ Evet</button>
@@ -531,28 +558,49 @@
     else
       actions = `<div class="actions center">${micBtn(E.heard ? 'Bir daha' : 'Söyle')}
           <button class="btn ${micOn() ? 'ghost' : 'primary glow'}" data-act="show">${micOn() ? 'Cevabı göster' : 'Söyledim, cevabı göster'}</button></div>`;
-    return `<p class="kind">İngilizce söyle${micOn() || shown || done ? '' : ' (sesli)'}</p>
-      <p class="tr big">${esc(c.tr)}</p>
-      ${done || shown ? '' : heardHtml()}
+    const open = done || shown;
+    let prompt;
+    if (E.mode === 'cue')
+      prompt = `<p class="kind">Karşındaki diyor ki</p>
+        <div class="actions center"><button class="btn icon-lg" data-say="${esc(c.cue)}" aria-label="Karşındakini dinle">▶</button>${playSlow(c.cue)}</div>
+        <p class="en ${open || E.cueShown ? '' : 'blur'}" ${open || E.cueShown ? '' : 'data-act="cue" role="button" tabindex="0" aria-label="Metni göster"'}>${esc(c.cue)}</p>
+        <p class="sit">${esc(c.sit)}</p>`;
+    else if (E.mode === 'sit')
+      prompt = `<p class="kind">Durum · İngilizce söyle</p><p class="tr big">${esc(c.sit)}</p>`;
+    else
+      prompt = `<p class="kind">İngilizce söyle${micOn() || open ? '' : ' (sesli)'}</p>
+        <p class="tr big">${esc(c.tr)}</p>`;
+    const help =
+      E.mode !== 'tr' && !open
+        ? E.help
+          ? `<p class="muted small">Çevirisi: ${esc(c.tr)}</p>`
+          : '<button class="linkbtn" data-act="help">Çevirisine bak</button>'
+        : '';
+    const meaning = open && E.mode !== 'tr' ? `<p class="muted small">${esc(c.tr)}</p>` : '';
+    return `${prompt}
+      ${help}
+      ${open ? '' : heardHtml()}
       ${actions}
-      ${done || shown ? noteHtml(c) : ''}`;
+      ${meaning}
+      ${open ? noteHtml(c) : ''}`;
   }
 
-  // Duy ve anla.
-  function exHear(c) {
-    const done = E.phase === 'result';
+  // Duy ve anla (Türkçe anlamı seç) ya da kart oturunca: ne cevap verirsin (İngilizce cevabı seç).
+  function exChoice(c) {
+    const done = E.phase === 'result',
+      reply = E.kind === 'reply';
     const opts = E.opts
       .map(o => {
         let cls = '';
-        if (done && o === c.tr) cls = 'ok';
+        if (done && o === E.answer) cls = 'ok';
         else if (done && o === E.chosen) cls = 'bad';
         return `<button class="opt ${cls}" data-opt="${esc(o)}" ${done ? 'disabled' : ''}>${esc(o)}</button>`;
       })
       .join('');
-    return `<p class="kind">Dinle ve anla · sana söyleniyor</p>
+    return `<p class="kind">${reply ? 'Sana söyleniyor · ne cevap verirsin?' : 'Dinle ve anla · sana söyleniyor'}</p>
       <div class="actions center"><button class="btn big icon-lg" data-say="${esc(c.en)}" aria-label="Dinle">▶</button>${playSlow(c.en)}</div>
-      ${done ? `<p class="en">${esc(c.en)}</p>` : '<p class="muted small center">Ne dendi?</p>'}
-      <div class="opts">${opts}</div>
+      ${done ? `<p class="en">${esc(c.en)}</p>${reply ? `<p class="muted small">${esc(c.tr)}</p>` : ''}` : `<p class="muted small center">${reply ? 'Cevabını seç' : 'Ne dendi?'}</p>`}
+      <div class="opts ${reply ? 'en-opts' : ''}">${opts}</div>
       ${done ? `${noteHtml(c)}<button class="btn big primary glow next" data-act="done">Devam</button>` : ''}`;
   }
 
@@ -583,8 +631,9 @@
       b =>
         (b.onclick = () => {
           E.chosen = b.dataset.opt;
-          E.ok = E.chosen === c.tr;
+          E.ok = E.chosen === E.answer;
           E.phase = 'result';
+          if (E.kind === 'reply') TTS.say(E.answer);
           render();
         })
     );
@@ -606,6 +655,28 @@
       TTS.say(c.en);
       render();
     });
+    on('tr', () => {
+      E.trShown = true;
+      render();
+    });
+    on('help', () => {
+      E.help = true;
+      render();
+    });
+    const cue = act('cue');
+    if (cue) {
+      const f = () => {
+        E.cueShown = true;
+        render();
+      };
+      cue.onclick = f;
+      cue.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          f();
+        }
+      };
+    }
     on('self-ok', () => finish(true));
     on('self-bad', () => finish(false));
     on('mic', () => {
@@ -877,6 +948,12 @@
   document.addEventListener('click', e => {
     const s = e.target.closest('[data-say]');
     if (s) return TTS.say(s.dataset.say, !!s.dataset.slow);
+    const pk = e.target.closest('[data-peek]');
+    if (pk) {
+      const open = pk.parentElement.classList.toggle('open');
+      pk.setAttribute('aria-expanded', open);
+      return;
+    }
     const cp = e.target.closest('[data-copy]');
     if (cp) return copyPrompt(cp.dataset.copy);
     const d = e.target.closest('[data-del]');

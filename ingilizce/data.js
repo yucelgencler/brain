@@ -2,6 +2,9 @@
 // Her satır: ['m' | 't', İngilizce, Türkçe, not?]
 //   m = sen söylersin (konuşma kartı), t = sana söylenir (dinleyip anlama kartı)
 // Diyalog satırı: ['m' | 't', İngilizce, Türkçe?]. Kalıplardan biriyle aynıysa Türkçesi oradan gelir.
+// sit:   kart oturdukça Türkçe çeviri yerine gösterilen durum ("Garsondan hesabı iste.")
+// cue:   daha da oturunca ipucu karşı tarafın İngilizce sözü olur (yoksa diyalogdan alınır)
+// reply: sana söylenen cümleye verilecek cevap(lar); ilki doğru şık, ötekiler de doğru sayılır
 // Kart kimliği sahne + İngilizce metinden üretilir; metni değiştirirsen o kartın ilerlemesi sıfırlanır.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -22,6 +25,26 @@
       title: 'Kurtarıcı cümleler',
       en: 'asking for help when I do not understand',
       role: 'a friendly local person on the street',
+      sit: {
+        'Sorry, could you say that again?':
+          'Karşındakinin dediğini kaçırdın; tekrar etmesini iste.',
+        'Could you speak more slowly, please?': 'Çok hızlı konuşuyor; yavaşlamasını rica et.',
+        "I don't understand.": 'Söyleneni hiç anlamadın; bunu açıkça söyle.',
+        'What does this mean?': 'Tabelada bilmediğin bir kelime var; gösterip anlamını sor.',
+        'How do you say this in English?': 'Bir şeyi gösteriyorsun; İngilizcede adını sor.',
+        'Can you write it down, please?':
+          'Adresi söyledi ama aklında tutamayacaksın; yazmasını iste.',
+        'Excuse me, can you help me?': 'Sokakta birine yaklaşıp yardım iste.',
+        'Just a moment, please.': 'Pasaportunu çantada arıyorsun; biraz beklemesini iste.',
+        "Thank you, that's very kind.": 'Biri sana yol tarif etti; nazikçe teşekkür et.'
+      },
+      cue: {
+        'Sorry, could you say that again?':
+          'You need platform nine, the train leaves in five minutes.',
+        "I don't understand.": 'You have to validate the ticket before boarding.',
+        'Just a moment, please.': 'Can I see your passport, please?'
+      },
+      reply: {},
       lines: [
         ['m', 'Sorry, could you say that again?', 'Pardon, tekrar söyler misiniz?'],
         [
@@ -68,6 +91,30 @@
       title: 'Havalimanı',
       en: 'check-in and passport control at the airport',
       role: 'an airline check-in agent, then a passport control officer',
+      sit: {
+        "I'd like to check in, please.":
+          'Check-in bankosundasın; check-in yaptırmak istediğini söyle.',
+        'Can I have a window seat?': 'Uçakta cam kenarında oturmak istiyorsun.',
+        'I have one bag to check.': 'Bagaja vereceğin tek bir bavulun var.',
+        'Where is gate 12?': 'Biniş kartında kapı 12 yazıyor; nerede olduğunu sor.',
+        'Is this the right line?': 'Uzun bir kuyruktasın; doğru sırada olup olmadığını sor.',
+        "I'm here on holiday.": 'Pasaport polisi neden geldiğini soruyor: tatil için.',
+        "I'm here for a trade fair.": 'Pasaport polisi neden geldiğini soruyor: fuar için.',
+        "I'm staying for five days.": 'Kaç gün kalacağını soruyorlar: beş gün.'
+      },
+      cue: {
+        "I'd like to check in, please.": 'Good morning! How can I help you?',
+        'Can I have a window seat?': 'Window or aisle?',
+        'I have one bag to check.': 'Do you have any bags to check?',
+        "I'm here on holiday.": "What's the purpose of your visit?"
+      },
+      reply: {
+        'Can I see your passport, please?': ['Here you are.'],
+        'Window or aisle?': ['Window, please.'],
+        'Did you pack your bag yourself?': ['Yes, I did.'],
+        "What's the purpose of your visit?": ["I'm here for a trade fair.", "I'm here on holiday."],
+        'How long are you staying?': ["I'm staying for five days."]
+      },
       lines: [
         [
           'm',
@@ -119,6 +166,29 @@
       title: 'Otel',
       en: 'checking in at a hotel',
       role: 'a hotel receptionist',
+      sit: {
+        'I have a reservation for three nights.': 'Resepsiyondasın; üç gecelik rezervasyonun var.',
+        'What time is breakfast?': 'Kahvaltının saatini öğrenmek istiyorsun.',
+        "What's the Wi-Fi password?": 'İnternete bağlanamıyorsun; şifreyi sor.',
+        'Could I have another towel, please?': 'Odada tek havlu var; bir tane daha iste.',
+        "The air conditioning doesn't work.": 'Oda çok sıcak, klima açılmıyor; resepsiyona bildir.',
+        'Can I leave my luggage here?':
+          'Odadan çıktın ama uçağın akşam; bavulunu otelde bırakmak istiyorsun.',
+        'What time is check-out?': 'Yarın odadan en geç ne zaman çıkman gerektiğini sor.',
+        'Could you call a taxi for me?':
+          'Havalimanına gideceksin; resepsiyondan taksi çağırmasını iste.'
+      },
+      cue: {
+        'I have a reservation for three nights.': 'Good evening! Welcome to the Park Hotel.',
+        'What time is breakfast?': 'Is there anything else I can help you with?',
+        'Could I have another towel, please?': 'Housekeeping. How can I help?',
+        "The air conditioning doesn't work.": 'Reception, how can I help you?'
+      },
+      reply: {
+        'Can I have your name, please?': ["It's Demir. D-E-M-I-R."],
+        'Could you fill in this form?': ['Sure. Do you have a pen?'],
+        'Would you like help with your bags?': ["No, thanks. I'm fine."]
+      },
       lines: [
         ['m', 'I have a reservation for three nights.', 'Üç gecelik rezervasyonum var.'],
         ['t', 'Can I have your name, please?', 'Adınızı alabilir miyim?'],
@@ -172,6 +242,29 @@
       title: 'Kafe ve restoran',
       en: 'ordering food and drinks at a restaurant',
       role: 'a waiter',
+      sit: {
+        'A table for two, please.': 'Restorana bir arkadaşınla girdin; masa iste.',
+        'Can I see the menu, please?': 'Oturdun ama menü gelmedi; menüyü iste.',
+        'What do you recommend?': 'Ne yiyeceğine karar veremedin; garsona öneri sor.',
+        'Is it spicy?': 'Yemeğin acı olup olmadığını sor.',
+        "I don't eat pork.": 'Domuz eti yemediğini söyle.',
+        "I'd like a coffee, please.": 'Kafede tezgâhtasın; bir kahve iste.',
+        'Can I have the bill, please?': 'Yemek bitti; garsondan hesabı iste.',
+        'Can I pay by card?': 'Nakit paran yok; kartla ödeyip ödeyemeyeceğini sor.'
+      },
+      cue: {
+        'A table for two, please.': 'Good evening! How many people?',
+        "I don't eat pork.": 'The sausages are very popular here.',
+        "I'd like a coffee, please.": 'Hi! What can I get you?',
+        'Can I have the bill, please?': 'Can I get you anything else?'
+      },
+      reply: {
+        'Are you ready to order?': ['What do you recommend?', "I'd like a coffee, please."],
+        'For here or to go?': ['To go, please.'],
+        'Still or sparkling?': ['Still, please.'],
+        'Anything else?': ["No, that's all, thanks.", 'Can I have the bill, please?'],
+        'Is everything okay?': ["Yes, it's delicious."]
+      },
       lines: [
         ['m', 'A table for two, please.', 'İki kişilik masa lütfen.'],
         ['m', 'Can I see the menu, please?', 'Menüyü görebilir miyim?'],
@@ -225,6 +318,27 @@
       title: 'Yol ve ulaşım',
       en: 'asking for directions and taking public transport or a taxi',
       role: 'a local person at a bus stop, then a taxi driver',
+      sit: {
+        'Excuse me, how do I get to the city centre?':
+          'Havalimanından çıktın; şehir merkezine nasıl gideceğini sor.',
+        'Is it far from here?': 'Gideceğin yerin uzak olup olmadığını sor.',
+        'Can I walk there?': 'Yürüyerek gidilip gidilemeyeceğini sor.',
+        'Which bus goes to the airport?': 'Duraktasın; havalimanına giden otobüsü sor.',
+        'A ticket to the station, please.': 'Gişedesin; istasyona bir bilet iste.',
+        'Could you take me to this address?': 'Taksiye bindin; telefondaki adresi gösteriyorsun.',
+        'How much is it to the airport?': 'Taksiye binmeden havalimanına ne kadar tutacağını sor.',
+        'Please stop here.': 'Taksi gideceğin yere geldi; durmasını söyle.'
+      },
+      cue: {
+        'A ticket to the station, please.': 'Where to?',
+        'Could you take me to this address?': 'Hi, where would you like to go?',
+        'Please stop here.': 'Where exactly do you want to stop?'
+      },
+      reply: {
+        'Go straight on, then turn left.': ['Straight on, then left. Thank you!'],
+        'Single or return?': ['Return, please.'],
+        'You need to change at Central Station.': ['OK, I change at Central Station.']
+      },
       lines: [
         [
           'm',
@@ -279,6 +393,26 @@
       title: 'Alışveriş',
       en: 'buying clothes in a shop',
       role: 'a shop assistant',
+      sit: {
+        "I'm just looking, thanks.": 'Satıcı yaklaştı ama sen sadece bakıyorsun.',
+        'How much is this?': 'Elindeki ürünün fiyatını sor.',
+        'Do you have this in a larger size?': 'Gömlek dar geldi; bir büyük bedenini sor.',
+        'Can I try it on?': 'Ceketi beğendin; üstünde denemek istiyorsun.',
+        'Do you have a cheaper one?': 'Fiyat yüksek; daha ucuzunu sor.',
+        "I'll take it.": 'Beğendin, satın almaya karar verdin.',
+        'Can I get a receipt, please?': 'Ödedin; fiş iste.'
+      },
+      cue: {
+        'Do you have this in a larger size?': 'How does it fit?',
+        'Do you have a cheaper one?': 'That one is two hundred euros.',
+        "I'll take it.": 'So, what do you think?',
+        'Can I get a receipt, please?': 'Here you go. Have a nice day!'
+      },
+      reply: {
+        'What size are you?': ['Large, I think.'],
+        'Would you like a bag?': ['No, thanks.'],
+        'Cash or card?': ['Card, please.', 'Can I pay by card?']
+      },
       lines: [
         ['t', 'Can I help you with anything?', 'Yardımcı olabileceğim bir şey var mı?'],
         ['m', "I'm just looking, thanks.", 'Sadece bakıyorum, teşekkürler.'],
@@ -326,6 +460,29 @@
       title: 'Bir sorun var',
       en: 'solving problems while travelling: a lost bag, feeling ill, a wrong bill',
       role: 'an airline baggage desk agent',
+      sit: {
+        "I've lost my passport.": 'Pasaportunu bulamıyorsun; polise söyle.',
+        'My flight was cancelled.': 'Havayolu bankosundasın; uçuşun iptal olmuş.',
+        "My bag hasn't arrived.": 'Bagaj bandı boşaldı, senin bavulun yok.',
+        "I don't feel well.": 'Otelde hastalandın; kendini iyi hissetmediğini söyle.',
+        'Where is the nearest pharmacy?': 'İlaç alman lazım; en yakın eczaneyi sor.',
+        'I need something for a headache.': 'Eczanedesin; başın ağrıyor.',
+        'Please call an ambulance.': 'Biri yere düştü; ambulans çağırılmasını iste.',
+        "I think there's a mistake on the bill.": 'Hesapta yemediğin bir şey var; kibarca söyle.'
+      },
+      cue: {
+        "I've lost my passport.": "Police. What's the problem?",
+        'My flight was cancelled.': 'Next, please. How can I help?',
+        "I don't feel well.": 'Are you okay? You look pale.',
+        'I need something for a headache.': 'Hello, what can I do for you?',
+        "I think there's a mistake on the bill.": "Here's your bill."
+      },
+      reply: {
+        'We can put you on the next flight.': ['What time is the next flight?'],
+        'Can you describe your bag?': ["It's a large black suitcase."],
+        'Do you have any allergies?': ["No, I don't."],
+        'Take one tablet twice a day.': ['Twice a day. Thank you.']
+      },
       lines: [
         [
           'm',
@@ -367,6 +524,33 @@
       title: 'Standda tanışma',
       en: 'meeting people at a trade fair stand',
       role: 'an exhibitor at a trade fair stand',
+      sit: {
+        'Hi, nice to meet you.': 'Standdaki kişiyle el sıkışıyorsun.',
+        "I'm just looking around today.": 'Satıcı ilgilendi ama bugün sadece geziyorsun.',
+        "We're looking for new suppliers.":
+          'Neden geldiğini soruyorlar: yeni tedarikçi arıyorsunuz.',
+        'I work for a software company in Turkey.':
+          'Ne iş yaptığını soruyorlar: Türkiye’de bir yazılım şirketindesin.',
+        'Could you tell me a bit about your company?':
+          'Karşındaki şirketi tanımıyorsun; biraz anlatmasını iste.',
+        'Where are you based?': 'Şirketin merkezinin hangi şehirde olduğunu sor.',
+        'Is there someone I can talk to about this?':
+          'Standdaki kişi konuyu bilmiyor; bilen birini sor.'
+      },
+      cue: {
+        'Hi, nice to meet you.': "Hi, I'm Tom from Nordtech.",
+        "I'm just looking around today.": 'Can I tell you about our products?',
+        'Is there someone I can talk to about this?': "Sorry, I'm not sure about that."
+      },
+      reply: {
+        'What brings you to the fair?': [
+          "We're looking for new suppliers.",
+          "I'm just looking around today."
+        ],
+        'What line of business are you in?': ['I work for a software company in Turkey.'],
+        'Are you here as a visitor or an exhibitor?': ['As a visitor.'],
+        'Let me get my colleague.': ["Thank you, that's very kind."]
+      },
       lines: [
         ['t', 'Hi there! Can I help you?', 'Merhaba! Yardımcı olabilir miyim?'],
         ['m', 'Hi, nice to meet you.', 'Merhaba, tanıştığıma memnun oldum.'],
@@ -427,6 +611,20 @@
       title: 'Ürünü anlamak',
       en: 'asking about a product at a trade fair',
       role: 'a product specialist at a trade fair stand',
+      sit: {
+        'What does this do?': 'Standda tanımadığın bir cihaz var; ne işe yaradığını sor.',
+        'How does it work?': 'Ürünün nasıl çalıştığını sor.',
+        'Can you show me a demo?': 'Ürünü çalışırken görmek istiyorsun.',
+        'What makes it different from others?': 'Rakiplerinden farkını sor.',
+        'Does it work with other systems?': 'Sizin kullandığınız sistemlerle uyumlu mu, sor.',
+        'Who are your main customers?': 'Ürünü kimlerin kullandığını öğrenmek istiyorsun.',
+        'Do you have a brochure?': 'Sonra okumak için basılı bir tanıtım iste.'
+      },
+      cue: {
+        'How does it work?': 'This machine sorts packages automatically.',
+        'Can you show me a demo?': "It's much faster than the old model."
+      },
+      reply: { 'What would you use it for?': ['For our customers in Turkey.'] },
       lines: [
         ['m', 'What does this do?', 'Bu ne işe yarıyor?'],
         ['t', "It's our newest model.", 'Bu en yeni modelimiz.'],
@@ -471,6 +669,20 @@
       title: 'Fiyat ve sipariş',
       en: 'talking about prices, orders and delivery at a trade fair',
       role: 'a sales manager at a trade fair stand',
+      sit: {
+        "What's the price?": 'Ürünün fiyatını sor.',
+        "What's the minimum order?": 'En az kaç adet sipariş vermen gerektiğini sor.',
+        'Is there a discount for larger orders?': 'Çok alırsan indirim olup olmadığını sor.',
+        'Does the price include shipping?': 'Nakliyenin fiyata dahil olup olmadığını sor.',
+        'How long does delivery take?': 'Siparişin ne kadar sürede geleceğini sor.',
+        'Do you ship to Turkey?': 'Türkiye’ye gönderim yapıp yapmadıklarını sor.',
+        'Could you send me a quote?': 'Yazılı bir fiyat teklifi iste.'
+      },
+      cue: {
+        'Is there a discount for larger orders?': "For five hundred, it's twelve euros per unit.",
+        'Do you ship to Turkey?': 'We deliver all over Europe.'
+      },
+      reply: { 'How many units do you need?': ['About five hundred.'] },
       lines: [
         ['m', "What's the price?", 'Fiyatı ne?'],
         ['t', 'It depends on the quantity.', 'Miktara bağlı.'],
@@ -516,6 +728,22 @@
       title: 'Kartvizit ve takip',
       en: 'exchanging business cards and planning the next step',
       role: 'a sales manager at a trade fair stand',
+      sit: {
+        "Here's my card.": 'Kartvizitini uzatıyorsun.',
+        'Could I have your card?': 'Karşındakinin kartvizitini iste.',
+        "What's the best way to contact you?": 'Ona en kolay nasıl ulaşacağını sor.',
+        'I need to discuss it with my team.': 'Hemen karar veremezsin; ekibinle konuşman lazım.',
+        'Can we set up a call?': 'Fuardan sonra bir görüntülü görüşme ayarlamak istiyorsun.',
+        "I'll send you an email next week.": 'Gelecek hafta e-posta atacağına söz ver.',
+        'It was great talking to you.': 'Sohbet bitti; ayrılırken nazik bir şey söyle.'
+      },
+      cue: {
+        "Here's my card.": 'Do you have a business card?',
+        'I need to discuss it with my team.': 'So, can we count on your order?',
+        "I'll send you an email next week.": 'When will I hear from you?',
+        'It was great talking to you.': 'Well, thanks for stopping by!'
+      },
+      reply: { 'Are you free for a call on Tuesday?': ['Yes, Tuesday is fine.'] },
       lines: [
         ['m', "Here's my card.", 'Buyurun kartvizitim.'],
         ['m', 'Could I have your card?', 'Kartvizitinizi alabilir miyim?'],
@@ -559,12 +787,21 @@
       who: w === 'm' ? 'me' : 'them',
       en,
       tr,
-      note: note || ''
+      note: note || '',
+      sit: (s.sit || {})[en] || '',
+      cue: (s.cue || {})[en] || '',
+      reply: (s.reply || {})[en] || null
     }));
     const byEn = new Map(cards.map(c => [c.en, c]));
     const dialog = s.dialog.map(([w, en, tr]) => {
       const c = byEn.get(en);
       return { who: w === 'm' ? 'me' : 'them', en, tr: tr || (c ? c.tr : ''), card: c ? c.id : '' };
+    });
+    // Elle yazılmış İngilizce ipucu yoksa diyalogda bu cümleden hemen önce karşı tarafın dediği kullanılır.
+    dialog.forEach((l, i) => {
+      const c = byEn.get(l.en),
+        prev = dialog[i - 1];
+      if (c && c.who === 'me' && !c.cue && prev && prev.who === 'them') c.cue = prev.en;
     });
     return {
       key: s.key,
@@ -573,6 +810,7 @@
       title: s.title,
       en: s.en,
       role: s.role,
+      extra: { sit: s.sit || {}, cue: s.cue || {}, reply: s.reply || {} },
       cards,
       dialog
     };

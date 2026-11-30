@@ -40,10 +40,20 @@
 
   // Hangi alıştırma? Yeni → tanış. Sana söylenen → dinle ve anla.
   // Senin söyleyeceğin: ilk yoklamada kelimeleri diz, sonra Türkçesinden kendin söyle.
+  // Sana söylenen kart oturunca: Türkçe anlam yerine doğru İngilizce cevabı seç.
   function exercise(card, st) {
     if (!st || !st.met) return 'meet';
-    if (card.who === 'them') return 'hear';
+    if (card.who === 'them') return st.box >= 2 && card.reply ? 'reply' : 'hear';
     return st.box === 0 ? 'build' : 'say';
+  }
+
+  // "Söyle" alıştırmasında ipucu: önce Türkçe çeviri, sonra durum, en sonda karşı tarafın İngilizce sözü.
+  // Türkçe ipucu böylece adım adım geri çekilir; hedef İngilizce → anlam yolunu kurmak.
+  function cueMode(card, st) {
+    const b = st ? st.box : 0;
+    if (b >= 3 && card.cue) return 'cue';
+    if (b >= 2 && card.sit) return 'sit';
+    return 'tr';
   }
 
   // Bugünkü tur: vadesi gelen tekrarlar + sınırlı sayıda yeni kart (sıralı).
@@ -257,6 +267,27 @@
     return shuffle(out, rnd);
   }
 
+  // "Ne cevap verirsin?" şıkları: doğru cevap + aynı sahnede senin söyleyeceğin başka cümleler.
+  // Doğru sayılan öteki cevaplar çeldirici olmaz.
+  function replyOptions(card, pool, rnd, k) {
+    k = k || 4;
+    const ok = new Set(card.reply);
+    const out = [card.reply[0]];
+    const same = shuffle(
+      pool.filter(c => c.scene === card.scene),
+      rnd
+    );
+    const other = shuffle(
+      pool.filter(c => c.scene !== card.scene),
+      rnd
+    );
+    for (const c of same.concat(other)) {
+      if (out.length >= k) break;
+      if (!ok.has(c.en) && !out.includes(c.en)) out.push(c.en);
+    }
+    return shuffle(out, rnd);
+  }
+
   function streak(s, today) {
     s = s || { last: -1, n: 0 };
     if (s.last === today) return s;
@@ -269,6 +300,8 @@
     meet,
     grade,
     exercise,
+    cueMode,
+    replyOptions,
     plan,
     counts,
     match,
