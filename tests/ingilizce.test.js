@@ -4,6 +4,7 @@ const assert = require('assert');
 const D = require('../ingilizce/data.js');
 const R = require('../ingilizce/srs.js');
 const O = require('../ingilizce/olcum.js');
+const Y = require('../ingilizce/yolculuk.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -259,6 +260,67 @@ test('plan: zayıf beceriye ait yeni kartlar öne gelir, sahne sırası korunur'
   assert.strictEqual(picked[0].who, 'them');
   const k = R.known(undefined, 10);
   assert.deepStrictEqual([k.met, k.box, k.due], [true, 3, 17]);
+});
+
+test('Yolculuk: bölümler tam, aksilikler yerinde, kartlar bağlı', () => {
+  const ens = new Map(cards.map(c => [c.en, c]));
+  const scenes = new Set(D.SCENES.map(s => s.key));
+  assert.ok(Y.EPISODES.length >= 10);
+  assert.strictEqual(new Set(Y.EPISODES.map(e => e.key)).size, Y.EPISODES.length);
+  const covered = new Set(Y.EPISODES.map(e => e.scene));
+  for (const k of scenes) assert.ok(covered.has(k), 'Yolculuk bu sahneyi kapsamıyor: ' + k);
+  for (const ep of Y.EPISODES) {
+    assert.ok(scenes.has(ep.scene), ep.key);
+    assert.ok(ep.title && ep.story && ep.goal, ep.key);
+    assert.ok(ep.twists.length >= 1, ep.key + ' aksilik yok');
+    for (const tw of ep.twists) {
+      assert.ok(tw.at >= 0 && tw.at + tw.skip <= ep.steps.length, ep.key + ' aksilik sınır dışı');
+      assert.ok(tw.steps.length >= 1);
+    }
+    const linked = Y.cardTexts(ep).filter(t => ens.has(t));
+    assert.ok(linked.length >= 2, ep.key + ' en az 2 karta bağlı olmalı, ' + linked.length);
+    for (let run = 0; run < 4; run++) {
+      const b = Y.buildRun(ep, run);
+      assert.strictEqual(b.twist, run > 0, ep.key);
+      for (const st of b.steps) {
+        const txt = st.who === 'them' ? st.en + st.tr : st.intent + st.ok.join('');
+        assert.ok(!/[{}]/.test(txt), ep.key + ' doldurulmamış değişken: ' + txt);
+        if (st.who === 'me') {
+          assert.ok(st.ok.length >= 1 && st.intent);
+          // örnek cevap kendi ölçütünü geçmeli
+          assert.ok(R.best([st.ok[0]], st.ok[0]).score === 1);
+        }
+      }
+      assert.ok(b.steps.some(x => x.who === 'me') && b.steps.some(x => x.who === 'them'));
+    }
+  }
+});
+
+test('Yolculuk: her oynayış farklı', () => {
+  for (const ep of Y.EPISODES) {
+    const a = Y.buildRun(ep, 0)
+      .steps.map(s => s.en || s.intent)
+      .join('|');
+    const b = Y.buildRun(ep, 1)
+      .steps.map(s => s.en || s.intent)
+      .join('|');
+    const c = Y.buildRun(ep, 2)
+      .steps.map(s => s.en || s.intent)
+      .join('|');
+    assert.notStrictEqual(a, b, ep.key);
+    assert.notStrictEqual(b, c, ep.key);
+  }
+  const pass = Y.EPISODES.find(e => e.key === 'passport');
+  const s0 = Y.buildRun(pass, 0).steps.find(s => s.who === 'me' && /gün/.test(s.intent));
+  const s1 = Y.buildRun(pass, 1).steps.find(s => s.who === 'me' && /gün/.test(s.intent));
+  assert.notStrictEqual(s0.ok[0], s1.ok[0]);
+  assert.strictEqual(Y.fill('{n} / {n_tr}', { n: ['five', 'beş'] }), 'five / beş');
+});
+
+test('ölçüt: yeni kart iki doğru ister, görülmüş kart bir', () => {
+  assert.strictEqual(R.needHits(undefined), 2);
+  assert.strictEqual(R.needHits(R.meet(undefined, 5)), 2);
+  assert.strictEqual(R.needHits(R.grade(R.meet(undefined, 5), false, 5)), 1);
 });
 
 console.log(`\n${passed} test geçti.`);

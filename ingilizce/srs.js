@@ -43,6 +43,11 @@
     return s;
   }
 
+  // Ölçüt: hiç notlanmamış yeni kart aynı gün 2 kez doğru hatırlanmalı; daha önce görülmüş kart için 1 yeter.
+  function needHits(st) {
+    return !st || !st.seen ? 2 : 1;
+  }
+
   // Hangi alıştırma? Yeni → tanış. Sana söylenen → dinle ve anla.
   // Senin söyleyeceğin: ilk yoklamada kelimeleri diz, sonra Türkçesinden kendin söyle.
   // Sana söylenen kart oturunca: Türkçe anlam yerine doğru İngilizce cevabı seç.
@@ -336,6 +341,7 @@
     known,
     grade,
     exercise,
+    needHits,
     cueMode,
     replyOptions,
     plan,

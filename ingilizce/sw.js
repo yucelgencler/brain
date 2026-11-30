@@ -1,6 +1,15 @@
 // Uçakta, internet yokken de açılsın: önce ağ, olmazsa son kayıtlı kopya.
-const CACHE = 'yolda-ingilizce-v2';
-const FILES = ['./', 'index.html', 'style.css', 'data.js', 'srs.js', 'olcum.js', 'app.js'];
+const CACHE = 'yolda-ingilizce-v3';
+const FILES = [
+  './',
+  'index.html',
+  'style.css',
+  'data.js',
+  'srs.js',
+  'olcum.js',
+  'yolculuk.js',
+  'app.js'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

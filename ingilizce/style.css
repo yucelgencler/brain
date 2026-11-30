@@ -794,3 +794,64 @@ label.switch {
     animation: none;
   }
 }
+
+/* Yolculuk */
+.story-box {
+  display: block;
+  margin-top: 10px;
+  text-align: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.story-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+a.story-box:hover {
+  border-color: var(--accent);
+}
+.story-box p {
+  margin: 0.2rem 0;
+}
+.story-box .btn {
+  margin-top: 0.6rem;
+}
+.story-title {
+  font-size: 1.15rem;
+}
+.eps {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 8px;
+}
+.ep > a,
+.ep > span {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.ep > a:hover {
+  border-color: var(--accent);
+}
+.ep.next > a {
+  border: 2px solid var(--accent);
+}
+.ep.locked > span {
+  opacity: 0.5;
+}
+.stumbles {
+  text-align: left;
+  margin: 1rem 0;
+}
+.stumbles li {
+  align-items: center;
+}

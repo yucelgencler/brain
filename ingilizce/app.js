@@ -24,12 +24,13 @@
       cards: r.cards || {},
       custom: r.custom || [],
       settings: Object.assign(
-        { rate: 0.9, newPerDay: 6, voice: '', mic: true, varied: true },
+        { rate: 0.9, newPerDay: 5, voice: '', mic: true, varied: true },
         r.settings
       ),
       intro: r.intro || { day: -1, n: 0 },
       streak: r.streak || { last: -1, n: 0 },
-      tests: r.tests || []
+      tests: r.tests || [],
+      story: r.story || {}
     };
   }
   function load() {
@@ -72,9 +73,22 @@
   }
   const scenes = () => D.SCENES.concat([mineScene()]);
   const sceneOf = k => scenes().find(s => s.key === k);
-  // Yeni kart sırası: önce kendi cümlelerin, sonra sahneler sırayla.
-  const allCards = () => mineScene().cards.concat(...D.SCENES.map(s => s.cards));
+  // Yeni kart sırası: önce kendi cümlelerin, sonra sahneler Yolculuk'taki sırayla.
+  const STORY_ORDER = [...new Set(window.YI_STORY.EPISODES.map(e => e.scene))];
+  const ORDERED = STORY_ORDER.map(k => D.SCENES.find(s => s.key === k))
+    .filter(Boolean)
+    .concat(D.SCENES.filter(s => !STORY_ORDER.includes(s.key)));
+  const allCards = () => mineScene().cards.concat(...ORDERED.map(s => s.cards));
   const cardById = id => allCards().find(c => c.id === id);
+  // Genel turda yeni kartlar: kendi cümlelerin + Yolculuk'ta oynanmış bölümlerin sahneleri (kalıplarla önce bağlamda tanış).
+  const tourCards = () => {
+    const open = new Set(
+      window.YI_STORY.EPISODES.filter((e, i) => (S.story[i] || {}).runs >= 1).map(e => e.scene)
+    );
+    return allCards().filter(
+      c => c.scene === 'mine' || open.has(c.scene) || (S.cards[c.id] && S.cards[c.id].met)
+    );
+  };
   const newLeft = t => Math.max(0, S.settings.newPerDay - (S.intro.day === t ? S.intro.n : 0));
 
   // ---------------- ses: okuma
@@ -248,14 +262,17 @@
     if (a === 'ayar') return { name: 'settings' };
     if (a === 'olcum') return { name: 'test' };
     if (a === 'seviye') return { name: 'level' };
+    if (a === 'yol') return b != null && b !== '' ? { name: 'episode', i: +b } : { name: 'story' };
+    if (a === 'yerlestir' && b != null) return { name: 'session', key: 'yol:' + b };
     return { name: 'home' };
   }
   let Q = null; // seviye ölçümü
+  let Y = null; // Yolculuk bölümü
   let T = null, // tur
     E = null, // o anki alıştırma
     P = null; // rol yapma
   window.addEventListener('hashchange', () => {
-    T = E = P = Q = null;
+    T = E = P = Q = Y = null;
     MIC.stop();
     if (TTS.ok) speechSynthesis.cancel();
     render();
@@ -271,6 +288,8 @@
     if (r.name === 'settings') return renderSettings();
     if (r.name === 'test') return renderTest();
     if (r.name === 'level') return renderLevel();
+    if (r.name === 'story') return renderStoryList();
+    if (r.name === 'episode') return renderEpisode(r.i);
     return renderHome();
   }
 
@@ -278,7 +297,7 @@
   function renderHome() {
     const t = today();
     const cards = allCards();
-    const p = R.plan(cards, S.cards, t, newLeft(t));
+    const p = R.plan(tourCards(), S.cards, t, newLeft(t));
     const c = R.counts(cards, S.cards, t);
     const n = p.review.length + p.fresh.length;
     const mins = Math.max(1, Math.round(p.review.length * 0.4 + p.fresh.length * 1.1));
@@ -298,7 +317,10 @@
       ? `<p class="today-num"><b>${p.review.length}</b> tekrar · <b>${p.fresh.length}</b> yeni</p>
          <p class="muted">≈ ${mins} dakika${st ? ` · 🔥 ${st} gün üst üste` : ''}</p>
          <a class="btn big ${lt ? 'primary glow' : ''}" href="#tur">${c.met ? 'Bugünkü turu başlat' : 'İlk turu başlat'}</a>`
-      : `<p class="today-num">Bugünlük bitti 🎉</p>
+      : storySuggest() && lt
+        ? `<p class="today-num">Tekrar edilecek kart yok</p>
+         <p class="muted">Yeni kalıplar Yolculuk’ta, bir görevin içinde gelir.</p>`
+        : `<p class="today-num">Bugünlük bitti 🎉</p>
          <p class="muted">${st ? `🔥 ${st} gün üst üste · ` : ''}Yarın ${c.tomorrow} tekrar seni bekliyor.</p>
          <button class="btn" id="moreNew">Biraz daha yeni cümle</button>`;
     const tile = s => {
@@ -322,6 +344,7 @@
       <header class="top"><h1>Yolda İngilizce</h1><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
       ${levelBox}
       <section class="card today">${todayBox}</section>
+      ${storyBox(!!lt && !n)}
       ${groups}
       <h2>Senin</h2><div class="grid">${tile(mineScene())}</div>
       <details class="how card">
@@ -415,7 +438,12 @@
     const t = today();
     let free = false,
       ids;
-    if (key) {
+    if (key && key.startsWith('yol:')) {
+      const i = +key.slice(4);
+      ids = epCards(i)
+        .filter(c => S.cards[c.id] && S.cards[c.id].met && S.cards[c.id].due <= t)
+        .map(c => c.id);
+    } else if (key) {
       const sc = sceneOf(key);
       if (!sc) return null;
       const p = R.plan(sc.cards, S.cards, t, S.settings.newPerDay);
@@ -429,7 +457,7 @@
       }
     } else {
       const adv = curAdvice();
-      const p = R.plan(allCards(), S.cards, t, newLeft(t), 40, adv ? adv.prefer : '');
+      const p = R.plan(tourCards(), S.cards, t, newLeft(t), 40, adv ? adv.prefer : '');
       ids = p.review.concat(p.fresh);
     }
     return {
@@ -440,6 +468,8 @@
       tries: {},
       first: {},
       probed: {},
+      hits: {},
+      need: {},
       skipped: 0,
       done: !ids.length
     };
@@ -457,7 +487,12 @@
       }
       later(id, 3);
     } else {
-      if (!T.free) S.cards[id] = R.grade(S.cards[id], ok, t);
+      // Ölçüt: yeni kart bugün iki kez doğru hatırlanmadan ertesi güne geçmez (araya başka kartlar girer).
+      if (ok) {
+        T.hits[id] = (T.hits[id] || 0) + 1;
+        if (T.hits[id] < (T.need[id] || 1)) later(id, 5);
+        else if (!T.free) S.cards[id] = R.grade(S.cards[id], true, t);
+      } else if (!T.free) S.cards[id] = R.grade(S.cards[id], false, t);
       if (!(id in T.first)) T.first[id] = ok;
       if (!ok) {
         T.tries[id] = (T.tries[id] || 0) + 1;
@@ -491,6 +526,10 @@
     if (!E || E.id !== id || E.pos !== T.pos) {
       const st = T.free ? { met: true, box: 2 } : S.cards[id];
       E = { id, pos: T.pos, kind: R.exercise(card, st), phase: 'ask' };
+      if (!(id in T.need)) T.need[id] = T.free ? 1 : R.needHits(st);
+      // İkinci hatırlama daha zor olsun: kelime dizmek yerine söyle, şık seçmek yerine duyduğunu tekrar et.
+      if (!T.free && st && st.met && st.box === 0 && (T.hits[id] || 0) >= 1)
+        E.kind = card.who === 'me' ? 'say' : 'echo';
       // Seviyesi uygunsa yeni kartı öğretmeden önce bir kez sor: biliyorsa atlanır.
       // Bilmese bile önce denemek sonradan öğrenmeyi güçlendirir (ön deneme etkisi).
       const adv = curAdvice();
@@ -520,7 +559,7 @@
     if (E.wantV && !E.v) E.v = TTS.other();
     const pct = Math.round((T.pos / T.queue.length) * 100);
     const head = `<header class="top sess-top">
-        <a class="btn ghost" href="${T.key ? '#s/' + T.key : '#'}" aria-label="Turu bırak">✕</a>
+        <a class="btn ghost" href="${T.key ? (T.key.startsWith('yol:') ? '#yol' : '#s/' + T.key) : '#'}" aria-label="Turu bırak">✕</a>
         <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
         <span class="muted small">${T.pos + 1}/${T.queue.length}</span>
       </header>`;
@@ -1104,6 +1143,325 @@
       };
   }
 
+  // ---------------- Yolculuk (hikâye içinde görev)
+  // İlk oynayış: kalıplarla anlam içinde tanış (doğrusu gösterilir, sen söylersin), ardından kalıpları yerleştir.
+  // Sonraki oynayışlar: karşı taraf başka sözlerle konuşur, değerler değişir, bir aksilik çıkar; sen bellekten söylersin.
+  const ST = window.YI_STORY;
+  const epState = i => S.story[i] || { runs: 0, day: -1, first: -1, stumbles: 0 };
+  const epUnlocked = i => i === 0 || epState(i - 1).runs >= 1;
+  const epCards = i =>
+    ST.cardTexts(ST.EPISODES[i])
+      .map(en => allCards().find(c => c.en === en))
+      .filter(Boolean);
+  // Bugün ne oynanmalı: önce başlanmış ama 3 kez oynanmamış bir bölümün değişik hâli
+  // (akıcılık için yakın günlerde tekrar), yoksa günde en çok bir yeni bölüm.
+  function storySuggest() {
+    const t = today(),
+      E_ = ST.EPISODES;
+    for (let i = 0; i < E_.length; i++) {
+      const s = epState(i);
+      if (s.runs >= 1 && s.runs < 3 && s.day < t) return { i, kind: 'repeat' };
+    }
+    if (E_.some((_, i) => epState(i).first === t)) return null;
+    const i = E_.findIndex((_, k) => epState(k).runs === 0);
+    return i >= 0 ? { i, kind: 'new' } : null;
+  }
+  function storyBox(glow) {
+    const sg = storySuggest();
+    const done = ST.EPISODES.filter((_, i) => epState(i).runs >= 1).length;
+    if (!sg)
+      return `<a class="card story-box" href="#yol"><span><b>Yolculuk</b> · ${done}/${ST.EPISODES.length} bölüm</span><span class="muted small">Bugünkü görev tamam ✓</span></a>`;
+    const ep = ST.EPISODES[sg.i];
+    return `<section class="card story-box">
+        <p class="muted small"><a href="#yol">Yolculuk</a> · Bölüm ${sg.i + 1}/${ST.EPISODES.length}</p>
+        <p class="story-title"><b>${esc(ep.title)}</b></p>
+        <p class="muted small">${esc(ep.goal)}</p>
+        <a class="btn ${glow ? 'primary glow' : ''}" href="#yol/${sg.i}">${sg.kind === 'new' ? 'Bölümü oyna' : 'Yeniden oyna · bu sefer farklı'}</a>
+      </section>`;
+  }
+
+  function renderStoryList() {
+    const sg = storySuggest();
+    $app.innerHTML = `
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
+      <h1>Yolculuk</h1>
+      <p class="muted">Fuar için yurt dışına gidiyorsun. Her bölümde bir görevin var. İlk oynayışta kalıplarla tanışırsın; sonraki oynayışlarda karşındaki başka sözlerle konuşur ve bir aksilik çıkar.</p>
+      <ol class="eps">${ST.EPISODES.map((ep, i) => {
+        const s = epState(i),
+          open = epUnlocked(i);
+        const meta = s.runs
+          ? `${s.runs} kez oynandı${s.stumbles ? ` · son seferde ${s.stumbles} takılma` : ' · son sefer takılmadan'}`
+          : open
+            ? 'Yeni'
+            : 'Önceki bölümden sonra açılır';
+        return `<li class="ep ${open ? '' : 'locked'} ${sg && sg.i === i ? 'next' : ''}">
+          ${open ? `<a href="#yol/${i}">` : '<span>'}<b>${i + 1}. ${esc(ep.title)}</b><span class="muted small">${esc(meta)}</span>${open ? '</a>' : '</span>'}
+        </li>`;
+      }).join('')}</ol>`;
+  }
+
+  function stepCheck(step, texts) {
+    let b = null;
+    for (const t of step.ok) {
+      const m = R.best(texts, t);
+      if (!b || m.score > b.score) b = Object.assign(m, { target: t });
+    }
+    return { m: b, ok: b.score >= 0.7 };
+  }
+
+  function renderEpisode(i) {
+    const ep = ST.EPISODES[i];
+    if (!ep || !epUnlocked(i)) {
+      location.replace('#yol');
+      return;
+    }
+    if (!Y || Y.i !== i) {
+      const run = epState(i).runs;
+      const b = ST.buildRun(ep, run);
+      Y = {
+        i,
+        run,
+        steps: b.steps,
+        twist: b.twist,
+        pos: -1,
+        hide: run > 0,
+        show: {},
+        tr: {},
+        said: {},
+        res: {},
+        played: -1,
+        v: ''
+      };
+    }
+    if (!Y.v) Y.v = TTS.other();
+    const learn = Y.run === 0;
+    const head = `<header class="top"><a class="btn ghost" href="#yol">← Yolculuk</a>
+      ${Y.pos >= 0 && Y.pos < Y.steps.length ? `<label class="switch"><input type="checkbox" id="hideTxt" ${Y.hide ? 'checked' : ''}/> Metni gizle</label>` : ''}</header>`;
+    if (Y.pos < 0) {
+      $app.innerHTML = `${head}
+        <section class="card test-card">
+          <p class="kind">Bölüm ${i + 1}/${ST.EPISODES.length}${Y.run ? ` · ${Y.run + 1}. oynayış` : ''}</p>
+          <h1>${esc(ep.title)}</h1>
+          <p>${esc(ep.story)}</p>
+          <p><b>Görevin:</b> ${esc(ep.goal)}</p>
+          <p class="muted small">${learn ? 'İlk oynayış: söyleyeceğin cümle gösterilecek; duy, sonra sesli söyle. Sahneyi gözünde canlandır.' : 'Bu sefer cümleler gösterilmeyecek; karşındaki başka sözlerle konuşacak' + (Y.twist ? ' ve bir aksilik çıkacak' : '') + '. Takılırsan doğrusunu görürsün.'}</p>
+          <button class="btn big primary glow next" data-y="go">Başla</button>
+        </section>`;
+      return wireEpisode(ep);
+    }
+    if (Y.pos >= Y.steps.length) return renderEpisodeEnd(ep);
+    const shown = Y.steps.slice(0, Y.pos + 1);
+    const bub = (s, k) => {
+      const cur = k === Y.pos;
+      if (s.who === 'them') {
+        const hidden = Y.hide && !Y.show[k] && cur;
+        return `<div class="bub them ${cur ? 'cur' : ''}">
+          <div class="bub-row">${play(s.en, 'Dinle', Y.v)}${cur ? playSlow(s.en, Y.v) : ''}
+            <span class="en ${hidden ? 'blur' : ''}" ${hidden ? `data-yreveal="${k}" role="button" tabindex="0" aria-label="Metni göster"` : ''}>${esc(s.en)}</span></div>
+          ${Y.tr[k] ? `<span class="tr">${esc(s.tr)}</span>` : cur ? `<button class="linkbtn" data-ytr="${k}">Ne dedi?</button>` : ''}
+        </div>`;
+      }
+      const r = Y.res[k];
+      const model = learn || r;
+      return `<div class="bub me ${cur ? 'cur' : ''}">
+        <span class="tr">${esc(s.intent)}</span>
+        ${model ? `<div class="bub-row">${play(s.ok[0])}<span class="en">${esc(r && r.ok && r.said ? r.said : s.ok[0])}</span>${r ? `<span class="mk ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✗'}</span>` : ''}</div>` : ''}
+        ${r && !r.ok ? `<p class="muted small">Şöyle diyebilirsin: ${esc(s.ok[0])}${s.ok[1] ? ` · ${esc(s.ok[1])}` : ''}</p>` : ''}
+        ${cur && Y.heard && !r ? `<p class="diff">${diffHtml(Y.heard)}</p>` : ''}
+      </div>`;
+    };
+    const cur = Y.steps[Y.pos];
+    let ctl;
+    if (cur.who === 'them')
+      ctl = `<button class="btn big primary glow next" data-y="next">Devam</button>`;
+    else if (Y.res[Y.pos])
+      ctl = `<button class="btn big primary glow next" data-y="next">Devam</button>`;
+    else if (learn)
+      ctl = `${micOn() ? `<div class="actions center"><button class="btn ${Y.heard ? '' : 'primary glow'} ${MIC.busy ? 'listening' : ''}" data-y="mic">${MIC.busy ? '🎙 Dinliyorum…' : Y.heard ? '🎤 Bir daha' : '🎤 Söyle'}</button></div>` : '<p class="muted small center">Duyduğun gibi sesli söyle.</p>'}
+        ${Y.msg ? `<p class="msg center">${esc(Y.msg)}</p>` : ''}
+        <button class="btn big ${Y.heard || !micOn() ? 'primary glow' : ''} next" data-y="learned">${micOn() ? 'Devam' : 'Söyledim · Devam'}</button>`;
+    else
+      ctl = `<p class="muted small center">Sıra sende: İngilizce söyle.</p>
+        ${Y.msg ? `<p class="msg center">${esc(Y.msg)}</p>` : ''}
+        ${
+          micOn()
+            ? `<div class="actions center"><button class="btn primary glow ${MIC.busy ? 'listening' : ''}" data-y="mic">${MIC.busy ? '🎙 Dinliyorum…' : Y.heard ? '🎤 Bir daha' : '🎤 Söyle'}</button><button class="btn ghost" data-y="no">Bilmiyorum</button></div>`
+            : `<form class="type-ans" data-form="y"><input name="a" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="İngilizce cevabın" placeholder="Önce sesli söyle, sonra yaz" /><button class="btn primary" type="submit">Tamam</button></form>
+               <div class="actions center"><button class="btn ghost" data-y="no">Bilmiyorum</button></div>`
+        }`;
+    $app.innerHTML = `${head}
+      <h1 class="scene-h">${esc(ep.title)}</h1>
+      <p class="muted small">Görevin: ${esc(ep.goal)}</p>
+      <div class="chat">${shown.map(bub).join('')}</div>
+      <div class="role-ctl">${ctl}</div>`;
+    if (cur.who === 'them' && Y.played !== Y.pos) {
+      Y.played = Y.pos;
+      setTimeout(() => TTS.say(cur.en, false, null, Y.v), 250);
+    }
+    if (cur.who === 'me' && learn && Y.played !== Y.pos) {
+      Y.played = Y.pos;
+      setTimeout(() => TTS.say(cur.ok[0]), 250);
+    }
+    const last = $app.querySelector('.bub.cur');
+    if (last)
+      last.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
+    wireEpisode(ep);
+  }
+
+  function epAnswer(texts) {
+    const s = Y.steps[Y.pos];
+    const r = stepCheck(s, texts);
+    Y.heard = r.m;
+    Y.tries = (Y.tries || 0) + 1;
+    if (r.ok) Y.res[Y.pos] = { ok: true, said: texts.length === 1 ? texts[0] : r.m.said };
+    else if (!(micOn() && Y.tries < 2)) {
+      Y.res[Y.pos] = { ok: false };
+      TTS.say(s.ok[0]);
+    }
+    render();
+  }
+
+  function wireEpisode(ep) {
+    const q = a => $app.querySelector(`[data-y="${a}"]`);
+    const on = (a, f) => q(a) && (q(a).onclick = f);
+    const step = () => {
+      Y.pos++;
+      Y.heard = null;
+      Y.msg = '';
+      Y.tries = 0;
+      render();
+    };
+    on('go', step);
+    on('next', step);
+    on('learned', () => {
+      Y.res[Y.pos] = { ok: true, learn: true };
+      step();
+    });
+    on('no', () => {
+      Y.res[Y.pos] = { ok: false };
+      TTS.say(Y.steps[Y.pos].ok[0]);
+      render();
+    });
+    const h = document.getElementById('hideTxt');
+    if (h)
+      h.onchange = e => {
+        Y.hide = e.target.checked;
+        render();
+      };
+    $app.querySelectorAll('[data-yreveal]').forEach(el => {
+      const f = () => {
+        Y.show[+el.dataset.yreveal] = true;
+        render();
+      };
+      el.onclick = f;
+      el.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          f();
+        }
+      };
+    });
+    $app.querySelectorAll('[data-ytr]').forEach(
+      b =>
+        (b.onclick = () => {
+          Y.tr[+b.dataset.ytr] = true;
+          render();
+        })
+    );
+    const f = $app.querySelector('[data-form="y"]');
+    if (f) {
+      f.a.focus({ preventScroll: true });
+      f.onsubmit = e => {
+        e.preventDefault();
+        const v = f.a.value.trim();
+        if (v) epAnswer([v]);
+      };
+    }
+    on('mic', () => {
+      if (MIC.busy) return MIC.stop();
+      Y.msg = '';
+      const at = Y.pos,
+        learn = Y.run === 0;
+      MIC.listen((err, alts) => {
+        if (!Y || Y.pos !== at) return;
+        if (err) {
+          Y.msg = MICERR[err] || 'Olmadı, bir daha dene.';
+          return render();
+        }
+        if (learn) {
+          Y.heard = R.best(alts, Y.steps[at].ok[0]);
+          return render();
+        }
+        epAnswer(alts);
+      });
+      render();
+    });
+  }
+
+  function renderEpisodeEnd(ep) {
+    const t = today(),
+      i = Y.i;
+    if (!Y.saved) {
+      Y.saved = true;
+      const s = epState(i);
+      const stumbles = Y.steps
+        .map((st, k) => ({ st, r: Y.res[k] }))
+        .filter(x => x.st.who === 'me' && x.r && !x.r.ok);
+      Y.stumbles = stumbles;
+      S.story[i] = {
+        runs: s.runs + 1,
+        day: t,
+        first: s.runs ? s.first : t,
+        stumbles: Y.run ? stumbles.length : 0
+      };
+      if (Y.run === 0) {
+        // Kalıplarla bağlam içinde tanışıldı: kartlar "tanışıldı" olur, şimdi yerleştirilir.
+        for (const c of epCards(i)) {
+          if (!S.cards[c.id] || !S.cards[c.id].met) {
+            S.cards[c.id] = R.meet(S.cards[c.id], t);
+            S.intro = { day: t, n: (S.intro.day === t ? S.intro.n : 0) + 1 };
+          }
+        }
+      } else {
+        // Takıldığın kalıplar bir sonraki turda yeniden sorulur.
+        for (const x of stumbles) {
+          const c = allCards().find(k => k.en === x.st.card);
+          if (c && S.cards[c.id] && S.cards[c.id].met)
+            S.cards[c.id].due = Math.min(S.cards[c.id].due, t);
+        }
+      }
+      S.streak = R.streak(S.streak, t);
+      save();
+    }
+    const next = i + 1 < ST.EPISODES.length ? i + 1 : -1;
+    const list = (Y.stumbles || [])
+      .map(
+        x =>
+          `<li>${play(x.st.ok[0])}<span><span class="muted small">${esc(x.st.intent)}</span><br>${esc(x.st.ok[0])}</span></li>`
+      )
+      .join('');
+    const fresh = epCards(i).filter(
+      c => S.cards[c.id] && S.cards[c.id].met && !S.cards[c.id].seen
+    ).length;
+    $app.innerHTML = `
+      <header class="top"><a class="btn ghost" href="#yol">← Yolculuk</a></header>
+      <section class="card done">
+        <p class="big">Görev tamam 🎉</p>
+        ${
+          Y.run === 0
+            ? `<p>Bu bölümün kalıplarıyla tanıştın. Şimdi onları yerleştirelim: her biri bugün iki kez, araya başkaları girerek sorulacak (≈ 5 dakika).</p>
+             <div class="actions center"><a class="btn big primary glow" href="#yerlestir/${i}">Kalıpları yerleştir${fresh ? ` · ${fresh}` : ''}</a></div>`
+            : Y.stumbles.length
+              ? `<p>${Y.stumbles.length} yerde takıldın. Bu kalıplar bir sonraki turda yeniden sorulacak.</p><ul class="rev stumbles">${list}</ul>`
+              : '<p>Hiç takılmadan bitirdin.</p>'
+        }
+        <div class="actions center">
+          ${Y.run > 0 && next >= 0 && epUnlocked(next) ? `<a class="btn ${Y.stumbles.length ? '' : 'primary glow'}" href="#yol/${next}">Sonraki bölüm</a>` : ''}
+          <a class="btn ghost" href="#">Ana sayfa</a>
+        </div>
+      </section>`;
+  }
+
   // ---------------- seviye ölçümü
   const SKILL = { listen: 'Dinleme', respond: 'Cevap verme', build: 'Cümle kurma' };
   const lastTest = () => (S.tests.length ? S.tests[S.tests.length - 1] : null);
@@ -1442,7 +1800,7 @@
         </label>
         <button class="btn" id="sTry">▶ Dene</button>
         <label>Günde kaç yeni cümle
-          <select id="sNew">${opt(3, '3 · rahat', S.settings.newPerDay)}${opt(6, '6 · önerilen', S.settings.newPerDay)}${opt(10, '10 · yoğun', S.settings.newPerDay)}</select>
+          <select id="sNew">${opt(3, '3 · rahat', S.settings.newPerDay)}${opt(5, '5 · önerilen', S.settings.newPerDay)}${opt(8, '8 · yoğun', S.settings.newPerDay)}</select>
         </label>
         <label class="switch"><input type="checkbox" id="sVar" ${S.settings.varied ? 'checked' : ''} /> Karşı taraf farklı seslerle konuşsun</label>
         <p class="muted small">Farklı aksan ve konuşmacılar kulağı gerçek hayata hazırlar.</p>
