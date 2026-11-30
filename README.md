@@ -38,6 +38,10 @@ Hiçbir seviye kilitli değil; istediğin yerden başlayabilirsin. İlerlemen ya
 
 Modeller gerçek beyni bire bir taklit etmez; fikirleri kendi ellerinle görebilmen için sadeleştirilmiştir. Her seviye neyi basitleştirdiğini açıkça yazar.
 
+## Ayrı bölüm: Yolda İngilizce
+
+[`ingilizce/`](https://yucelgencler.github.io/brain/ingilizce/) seyahatte ve fuarda işe yarayan İngilizce kalıpları öğretir. Aynı ilkelerle çalışır: önce hatırlamaya çalış, unutmak üzereyken tekrar et, her gün az çalış. Kursun geri kalanından bağımsızdır.
+
 ## Kendi bilgisayarında açmak
 
 En kolayı: sayfanın yukarısındaki **Code → Download ZIP** ile indir, klasörü aç ve `index.html` dosyasına çift tıkla. İnternet bağlantısı gerekmez (yazı tipleri internetsizken sistem yazı tipine döner).
