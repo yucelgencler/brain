@@ -3,6 +3,7 @@
 const assert = require('assert');
 const D = require('../ingilizce/data.js');
 const R = require('../ingilizce/srs.js');
+const O = require('../ingilizce/olcum.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -180,6 +181,82 @@ test('sana söylenen kart oturunca İngilizce cevap seçilir; öteki doğru ceva
     assert.ok(o.includes(c.reply[0]));
     for (const alt of c.reply.slice(1)) assert.ok(!o.includes(alt), c.en + ' → ' + alt);
   }
+});
+
+test('ölçüm: sorular tam, her seviyede soru var', () => {
+  for (const s of O.SECTIONS) {
+    const items = O.ITEMS[s.key];
+    for (let L = 0; L <= 3; L++)
+      assert.ok(
+        items.some(x => x.lvl === L),
+        s.key + ' ' + L
+      );
+    assert.strictEqual(new Set(items.map(x => x.id)).size, items.length);
+  }
+  for (const it of O.ITEMS.listen) {
+    assert.strictEqual(it.wrong.length, 3, it.en);
+    assert.strictEqual(new Set([it.ok].concat(it.wrong)).size, 4, it.en);
+  }
+  for (const it of O.ITEMS.respond)
+    assert.ok(O.scoreRespond(it, it.model), 'örnek cevap kabul edilmeli: ' + it.en);
+  for (const it of O.ITEMS.build) for (const a of it.alts) assert.ok(O.scoreBuild(it, a).ok, a);
+});
+
+test('ölçüm: cevap verme puanı', () => {
+  const [howAreYou, , window] = O.ITEMS.respond;
+  assert.ok(O.scoreRespond(howAreYou, "I'm okay thanks"));
+  assert.ok(O.scoreRespond(window, 'aisle please'));
+  assert.ok(!O.scoreRespond(window, 'window or aisle'), 'soruyu tekrarlamak cevap değil');
+  assert.ok(!O.scoreRespond(window, 'yes'));
+  const fair = O.ITEMS.respond.find(x => x.en === 'What brings you to the fair?');
+  assert.ok(!O.scoreRespond(fair, 'business'), 'B1 sorusu en az üç kelime ister');
+  assert.ok(O.scoreRespond(fair, 'I want to find new partners'));
+});
+
+test('ölçüm: cümle kurma puanı', () => {
+  const bag = O.ITEMS.build.find(x => x.tr === 'Bavulum henüz gelmedi.');
+  assert.ok(O.scoreBuild(bag, 'my bag has not arrived yet').ok);
+  assert.ok(O.scoreBuild(bag, 'my luggage hasnt arrived yet').ok);
+  assert.ok(!O.scoreBuild(bag, 'my bag').ok);
+});
+
+test('ölçüm: seviye, en zayıf beceri ve ayarlar', () => {
+  const res = {};
+  const set = (key, ids) =>
+    ids.forEach(i => (res[O.ITEMS[key][i].id] = { ok: true, lat: 1500 + i * 100 }));
+  set('listen', [0, 1, 3, 4, 6]); // A1, A2, B1 (1/3 → geçmez)
+  set('respond', [0, 2]); // A1 (1/2 geçer), A2 (1/3 geçmez)
+  const sum = O.summarize(res);
+  assert.strictEqual(sum.listen.lvl, 1);
+  assert.strictEqual(sum.respond.lvl, 0);
+  assert.strictEqual(sum.build.lvl, -1);
+  assert.strictEqual(sum.respond.lat, 1600);
+  assert.strictEqual(O.weakest(sum), 'build');
+  const a = O.advice(sum);
+  assert.strictEqual(a.prefer, 'me');
+  assert.strictEqual(a.rate, 0.9);
+  assert.strictEqual(a.probeThem, true);
+  assert.strictEqual(a.probeMe, false);
+  assert.strictEqual(O.LABELS[sum.build.lvl + 1], 'Başlangıç');
+  // eşitlikte dinleme öne
+  assert.strictEqual(
+    O.weakest({ listen: { lvl: 1 }, respond: { lvl: 1 }, build: { lvl: 2 } }),
+    'listen'
+  );
+  assert.ok(O.retestDue([], 5));
+  assert.ok(!O.retestDue([{ day: 100 }], 129));
+  assert.ok(O.retestDue([{ day: 100 }], 130));
+});
+
+test('plan: zayıf beceriye ait yeni kartlar öne gelir, sahne sırası korunur', () => {
+  const p = R.plan(cards, {}, 1, 4, 40, 'them');
+  const picked = p.fresh.map(id => cards.find(c => c.id === id));
+  assert.strictEqual(picked.length, 4);
+  assert.ok(picked.every(c => c.scene === cards[0].scene));
+  assert.ok(picked.filter(c => c.who === 'them').length >= 1);
+  assert.strictEqual(picked[0].who, 'them');
+  const k = R.known(undefined, 10);
+  assert.deepStrictEqual([k.met, k.box, k.due], [true, 3, 17]);
 });
 
 console.log(`\n${passed} test geçti.`);

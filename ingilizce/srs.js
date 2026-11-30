@@ -23,6 +23,11 @@
     return Object.assign(fresh(today), st, { met: true, due: today });
   }
 
+  // Ön denemede doğrudan bildi: öğretmeye gerek yok, bir hafta sonra yoklanır.
+  function known(st, today) {
+    return Object.assign(fresh(today), st, { met: true, box: 3, due: today + DAYS[3], seen: 1 });
+  }
+
   // Doğru: bir üst kutu, aralık uzar. Yanlış: başa döner, bugün yeniden sorulur.
   function grade(st, ok, today) {
     const s = Object.assign(fresh(today), st, { met: true });
@@ -57,15 +62,23 @@
   }
 
   // Bugünkü tur: vadesi gelen tekrarlar + sınırlı sayıda yeni kart (sıralı).
-  function plan(cards, states, today, newLimit, maxReview) {
+  // prefer ('me' | 'them'): sıradaki yeni kartlar arasında zayıf beceriye ait olanlar öne alınır;
+  // sahne sırası bozulmasın diye yalnız yakın adaylar (2 × newLimit) içinde.
+  function plan(cards, states, today, newLimit, maxReview, prefer) {
     const review = [],
-      fresh = [];
+      cand = [];
     for (const c of cards) {
       const st = states[c.id];
       if (st && st.met) {
         if (st.due <= today) review.push(c);
-      } else if (fresh.length < newLimit) fresh.push(c);
+      } else if (cand.length < newLimit * (prefer ? 2 : 1)) cand.push(c);
     }
+    const fresh = prefer
+      ? cand
+          .filter(c => c.who === prefer)
+          .concat(cand.filter(c => c.who !== prefer))
+          .slice(0, newLimit)
+      : cand;
     review.sort(
       (a, b) => states[a.id].due - states[b.id].due || states[a.id].box - states[b.id].box
     );
@@ -144,6 +157,24 @@
     "won't": 'will not',
     ok: 'okay'
   };
+
+  // Yazarken kesme işareti çoğu zaman atlanır (dont, hasnt). Başka bir kelimeyle karışanlar hariç.
+  const CLASH = new Set([
+    'its',
+    'id',
+    'ill',
+    'well',
+    'were',
+    'wed',
+    'shed',
+    'hell',
+    'lets',
+    'wont'
+  ]);
+  for (const k of Object.keys(CONTR)) {
+    const bare = k.replace(/'/g, '');
+    if (bare !== k && !CLASH.has(bare) && !CONTR[bare]) CONTR[bare] = CONTR[k];
+  }
 
   function normWord(w) {
     w = w.toLowerCase().replace(/[’‘`]/g, "'");
@@ -298,6 +329,7 @@
     DAYS,
     dayOf,
     meet,
+    known,
     grade,
     exercise,
     cueMode,
@@ -307,6 +339,7 @@
     match,
     best,
     words,
+    tokens: flat,
     rng,
     shuffle,
     tiles,

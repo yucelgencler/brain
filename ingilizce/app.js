@@ -2,7 +2,8 @@
 (function () {
   'use strict';
   const D = window.YI_DATA,
-    R = window.YI_SRS;
+    R = window.YI_SRS,
+    O = window.YI_TEST;
   const KEY = 'yolda-ingilizce-v1';
   const $app = document.getElementById('app');
   const $toast = document.getElementById('toast');
@@ -24,7 +25,8 @@
       custom: r.custom || [],
       settings: Object.assign({ rate: 0.9, newPerDay: 6, voice: '', mic: true }, r.settings),
       intro: r.intro || { day: -1, n: 0 },
-      streak: r.streak || { last: -1, n: 0 }
+      streak: r.streak || { last: -1, n: 0 },
+      tests: r.tests || []
     };
   }
   function load() {
@@ -91,13 +93,19 @@
       );
     },
     say(text, slow, onend) {
-      if (!this.ok || !text) return;
+      this.sayAt(text, S.settings.rate * (slow ? 0.7 : 1), onend);
+    },
+    sayAt(text, rate, onend) {
+      if (!this.ok || !text) {
+        if (onend) setTimeout(onend, 300);
+        return;
+      }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const v = this.voice();
       if (v) u.voice = v;
       u.lang = v ? v.lang : 'en-US';
-      u.rate = S.settings.rate * (slow ? 0.7 : 1);
+      u.rate = rate;
       if (onend) u.onend = u.onerror = onend;
       speechSynthesis.speak(u);
     }
@@ -113,7 +121,7 @@
     ok: !!SRC,
     busy: false,
     r: null,
-    listen(done) {
+    listen(done, onStart) {
       if (!SRC || this.busy) return;
       let fired = false;
       const once = (err, alts) => {
@@ -133,6 +141,7 @@
           Array.from(e.results[0]).map(a => a.transcript)
         );
       r.onerror = e => once(e.error || 'error');
+      if (onStart) r.onspeechstart = () => onStart(performance.now());
       r.onend = () => {
         this.busy = false;
         once('no-speech');
@@ -220,13 +229,16 @@
     if (a === 'tur') return { name: 'session', key: b || '' };
     if (a === 'rol' && b) return { name: 'role', key: b };
     if (a === 'ayar') return { name: 'settings' };
+    if (a === 'olcum') return { name: 'test' };
+    if (a === 'seviye') return { name: 'level' };
     return { name: 'home' };
   }
+  let Q = null; // seviye ölçümü
   let T = null, // tur
     E = null, // o anki alıştırma
     P = null; // rol yapma
   window.addEventListener('hashchange', () => {
-    T = E = P = null;
+    T = E = P = Q = null;
     MIC.stop();
     if (TTS.ok) speechSynthesis.cancel();
     render();
@@ -240,6 +252,8 @@
     if (r.name === 'session') return renderSession(r.key);
     if (r.name === 'role' && sceneOf(r.key)) return renderRole(sceneOf(r.key));
     if (r.name === 'settings') return renderSettings();
+    if (r.name === 'test') return renderTest();
+    if (r.name === 'level') return renderLevel();
     return renderHome();
   }
 
@@ -252,10 +266,21 @@
     const n = p.review.length + p.fresh.length;
     const mins = Math.max(1, Math.round(p.review.length * 0.4 + p.fresh.length * 1.1));
     const st = S.streak.last >= t - 1 && S.streak.n > 0 ? S.streak.n : 0;
+    const lt = lastTest();
+    const levelBox = lt
+      ? `<a class="card level-strip" href="#seviye" aria-label="Seviyen, ayrıntılar">
+          ${['listen', 'respond', 'build'].map(k => `<span><span class="muted small">${SKILL[k]}</span> <b>${O.LABELS[lt[k] + 1]}</b></span>`).join('')}
+          ${O.retestDue(S.tests, t) ? '<span class="due">Yeniden ölçme zamanı →</span>' : ''}
+        </a>`
+      : `<section class="card test-cta">
+          <p><b>Önce seviyeni ölçelim</b> · 10 dakika</p>
+          <p class="muted small">Bildiğini atlar, zayıf olan beceriye odaklanır.</p>
+          <a class="btn primary glow" href="#olcum">Ölçüme başla</a>
+        </section>`;
     const todayBox = n
       ? `<p class="today-num"><b>${p.review.length}</b> tekrar · <b>${p.fresh.length}</b> yeni</p>
          <p class="muted">≈ ${mins} dakika${st ? ` · 🔥 ${st} gün üst üste` : ''}</p>
-         <a class="btn big primary glow" href="#tur">${c.met ? 'Bugünkü turu başlat' : 'İlk turu başlat'}</a>`
+         <a class="btn big ${lt ? 'primary glow' : ''}" href="#tur">${c.met ? 'Bugünkü turu başlat' : 'İlk turu başlat'}</a>`
       : `<p class="today-num">Bugünlük bitti 🎉</p>
          <p class="muted">${st ? `🔥 ${st} gün üst üste · ` : ''}Yarın ${c.tomorrow} tekrar seni bekliyor.</p>
          <button class="btn" id="moreNew">Biraz daha yeni cümle</button>`;
@@ -278,6 +303,7 @@
     ).join('');
     $app.innerHTML = `
       <header class="top"><h1>Yolda İngilizce</h1><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
+      ${levelBox}
       <section class="card today">${todayBox}</section>
       ${groups}
       <h2>Senin</h2><div class="grid">${tile(mineScene())}</div>
@@ -385,10 +411,21 @@
         ).slice(0, 12);
       }
     } else {
-      const p = R.plan(allCards(), S.cards, t, newLeft(t));
+      const adv = curAdvice();
+      const p = R.plan(allCards(), S.cards, t, newLeft(t), 40, adv ? adv.prefer : '');
       ids = p.review.concat(p.fresh);
     }
-    return { key, free, queue: ids, pos: 0, tries: {}, first: {}, done: !ids.length };
+    return {
+      key,
+      free,
+      queue: ids,
+      pos: 0,
+      tries: {},
+      first: {},
+      probed: {},
+      skipped: 0,
+      done: !ids.length
+    };
   }
   function later(id, k) {
     T.queue.splice(Math.min(T.pos + 1 + k, T.queue.length), 0, id);
@@ -437,6 +474,19 @@
     if (!E || E.id !== id || E.pos !== T.pos) {
       const st = T.free ? { met: true, box: 2 } : S.cards[id];
       E = { id, pos: T.pos, kind: R.exercise(card, st), phase: 'ask' };
+      // Seviyesi uygunsa yeni kartı öğretmeden önce bir kez sor: biliyorsa atlanır.
+      // Bilmese bile önce denemek sonradan öğrenmeyi güçlendirir (ön deneme etkisi).
+      const adv = curAdvice();
+      if (E.kind === 'meet' && !T.free && adv && !T.probed[id]) {
+        if (card.who === 'me' ? adv.probeMe : adv.probeThem) E.kind = 'probe';
+      }
+      if (E.kind === 'meet' && T.probed[id]) E.trShown = true; // ön denemede anlamı zaten gördü
+      if (E.kind === 'probe' && card.who === 'them') {
+        const pool = allCards().filter(c => c.who === 'them' && c.id !== id);
+        E.opts = R.options(card, pool, rnd, 4);
+        E.answer = card.tr;
+        E.autoplay = card.en;
+      }
       if (E.kind === 'build') Object.assign(E, { pool: R.tiles(card.en, rnd), placed: [] });
       if (E.kind === 'hear') {
         const pool = allCards().filter(c => c.who === 'them' && c.id !== id);
@@ -448,7 +498,7 @@
       }
       if (E.kind === 'say') E.mode = R.cueMode(card, st);
       E.autoplay =
-        E.kind === 'meet' || E.kind === 'hear' || E.kind === 'reply'
+        E.kind === 'meet' || E.kind === 'hear' || E.kind === 'reply' || E.autoplay
           ? card.en
           : E.mode === 'cue'
             ? card.cue
@@ -460,11 +510,17 @@
         <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
         <span class="muted small">${T.pos + 1}/${T.queue.length}</span>
       </header>`;
-    const body = { meet: exMeet, build: exBuild, say: exSay, hear: exChoice, reply: exChoice }[
-      E.kind
-    ](card);
+    const body = {
+      meet: exMeet,
+      build: exBuild,
+      say: exSay,
+      hear: exChoice,
+      reply: exChoice,
+      probe: exProbe
+    }[E.kind](card);
     $app.innerHTML = head + `<section class="ex card" data-kind="${E.kind}">${body}</section>`;
     wireEx(card);
+    if (E.kind === 'probe') wireProbe(card);
     if (E.autoplay) {
       const text = E.autoplay,
         meet = E.kind === 'meet';
@@ -854,6 +910,432 @@
         });
         render();
       };
+  }
+
+  // ---------------- önce dene (yeni kart)
+  function answerBox(act) {
+    if (micOn())
+      return `<div class="actions center">
+          <button class="btn primary glow ${MIC.busy ? 'listening' : ''}" data-act="${act}-mic">${MIC.busy ? '🎙 Dinliyorum…' : '🎤 Söyle'}</button>
+          <button class="btn ghost" data-act="${act}-no">Bilmiyorum</button>
+        </div>`;
+    return `<form class="type-ans" data-form="${act}">
+        <input name="a" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="İngilizce cevabın" placeholder="İngilizce yaz" />
+        <button class="btn primary" type="submit">Tamam</button>
+      </form>
+      <div class="actions center"><button class="btn ghost" data-act="${act}-no">Bilmiyorum</button></div>`;
+  }
+
+  function exProbe(c) {
+    const done = E.phase === 'result';
+    const verdict = done
+      ? `<p class="verdict ${E.ok ? 'ok' : 'bad'}">${E.ok ? '✓ Biliyorsun; bu kart bir hafta sonra yoklanacak.' : 'Şimdi öğrenelim.'}</p>
+         <p class="en">${esc(c.en)}</p>
+         <button class="btn big primary glow next" data-act="probe-go">Devam</button>`
+      : '';
+    if (c.who === 'them') {
+      const opts = E.opts
+        .map(o => {
+          const cls = done && o === E.answer ? 'ok' : done && o === E.chosen ? 'bad' : '';
+          return `<button class="opt ${cls}" data-popt="${esc(o)}" ${done ? 'disabled' : ''}>${esc(o)}</button>`;
+        })
+        .join('');
+      return `<p class="kind">Önce dene · anlıyor musun?</p>
+        <div class="actions center"><button class="btn big icon-lg" data-say="${esc(c.en)}" aria-label="Dinle">▶</button></div>
+        <div class="opts">${opts}</div>
+        ${done ? verdict : '<button class="btn ghost small" data-act="probe-no">Bilmiyorum</button>'}`;
+    }
+    return `<p class="kind">Önce dene · İngilizce nasıl dersin?</p>
+      <p class="tr big">${esc(c.sit || c.tr)}</p>
+      ${c.sit ? `<p class="muted small">${esc(c.tr)}</p>` : ''}
+      ${done ? (E.heard ? `<p class="diff">${diffHtml(E.heard)}</p>` : '') + verdict : answerBox('probe') + heardHtml()}`;
+  }
+
+  function wireProbe(c) {
+    const result = ok => {
+      E.ok = ok;
+      E.phase = 'result';
+      TTS.say(c.en);
+      render();
+    };
+    $app.querySelectorAll('[data-popt]').forEach(
+      b =>
+        (b.onclick = () => {
+          E.chosen = b.dataset.popt;
+          result(E.chosen === E.answer);
+        })
+    );
+    const no = $app.querySelector('[data-act="probe-no"]');
+    if (no) no.onclick = () => result(false);
+    const f = $app.querySelector('[data-form="probe"]');
+    if (f) {
+      f.a.focus();
+      f.onsubmit = e => {
+        e.preventDefault();
+        const v = f.a.value.trim();
+        if (!v) return;
+        E.heard = R.best([v], c.en);
+        result(E.heard.score >= 0.8);
+      };
+    }
+    const mic = $app.querySelector('[data-act="probe-mic"]');
+    if (mic)
+      mic.onclick = () => {
+        if (MIC.busy) return MIC.stop();
+        E.msg = '';
+        MIC.listen((err, alts) => {
+          if (!E || E.id !== c.id) return;
+          if (err) {
+            E.msg = MICERR[err] || 'Olmadı, bir daha dene.';
+            return render();
+          }
+          E.heard = R.best(alts, c.en);
+          if (E.heard.score >= 0.8) return result(true);
+          E.tries = (E.tries || 0) + 1;
+          if (E.tries >= 2) return result(false);
+          render();
+        });
+        render();
+      };
+    const go = $app.querySelector('[data-act="probe-go"]');
+    if (go)
+      go.onclick = () => {
+        const id = E.id,
+          t = today();
+        T.probed[id] = true;
+        if (E.ok) {
+          S.cards[id] = R.known(S.cards[id], t);
+          T.skipped++;
+          T.pos++;
+          if (T.pos >= T.queue.length) {
+            T.done = true;
+            S.streak = R.streak(S.streak, t);
+          }
+          save();
+        }
+        E = null;
+        render();
+      };
+  }
+
+  // ---------------- seviye ölçümü
+  const SKILL = { listen: 'Dinleme', respond: 'Cevap verme', build: 'Cümle kurma' };
+  const lastTest = () => (S.tests.length ? S.tests[S.tests.length - 1] : null);
+  function curAdvice() {
+    const L = lastTest();
+    return L
+      ? O.advice({
+          listen: { lvl: L.listen },
+          respond: { lvl: L.respond },
+          build: { lvl: L.build }
+        })
+      : null;
+  }
+  const dayLabel = d =>
+    new Date(d * 86400000 + 12 * 3600000).toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+  const secs = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' sn';
+
+  function testNext(ok, lat, said) {
+    const s = O.SECTIONS[Q.sec],
+      it = O.ITEMS[s.key][Q.i];
+    Q.res[it.id] = { ok: !!ok, lat: lat == null ? null : Math.round(lat), said: said || '' };
+    Q.fails = ok ? 0 : Q.fails + 1;
+    Q.i++;
+    Q.item = null;
+    MIC.stop();
+    if (Q.i >= O.ITEMS[s.key].length || Q.fails >= 3) {
+      Q.sec++;
+      Q.i = 0;
+      Q.fails = 0;
+      Q.phase = Q.sec >= O.SECTIONS.length ? 'done' : 'section';
+    }
+    if (Q.phase === 'done') {
+      const sum = O.summarize(Q.res),
+        t = today();
+      S.tests = S.tests
+        .filter(x => x.day !== t)
+        .concat([
+          {
+            day: t,
+            mode: micOn() ? 'mic' : 'type',
+            listen: sum.listen.lvl,
+            respond: sum.respond.lvl,
+            build: sum.build.lvl,
+            lat: sum.respond.lat,
+            res: Q.res
+          }
+        ])
+        .slice(-24);
+      S.settings.rate = O.advice(sum).rate;
+      save();
+      location.hash = 'seviye';
+      return;
+    }
+    render();
+  }
+
+  function renderTest() {
+    if (!Q) Q = { phase: 'intro', sec: 0, i: 0, res: {}, fails: 0, item: null };
+    const head = `<header class="top"><a class="btn ghost" href="#" aria-label="Ölçümü bırak">✕</a><span class="muted small">Seviye ölçümü${Q.phase === 'item' ? ` · ${Q.sec + 1}/3` : ''}</span></header>`;
+    let body;
+    if (Q.phase === 'intro')
+      body = `<section class="card test-card">
+        <h1>Seviyeni ölçelim</h1>
+        <p>Yaklaşık 10 dakika. Üç beceriye ayrı ayrı bakacağız: <b>dinleme</b>, <b>cevap verme</b>, <b>cümle kurma</b>.</p>
+        <p class="muted">Bilmediğin yerde “Bilmiyorum” de, tahmin etme: doğru sonuç doğru başlangıç demek. Ölçüm sırasında doğru ya da yanlış gösterilmez; sonunda hepsini görürsün.</p>
+        <p class="muted small">Kulaklık ya da sessiz bir oda iyi olur.</p>
+        <p><b>Nasıl cevap vereceksin?</b></p>
+        <div class="actions center">
+          ${MIC.ok ? '<button class="btn primary glow" data-q="mic">🎤 Konuşarak (önerilen)</button>' : ''}
+          <button class="btn ${MIC.ok ? '' : 'primary glow'}" data-q="type">⌨️ Yazarak</button>
+        </div>
+        ${MIC.ok ? '<p class="muted small">Konuşarak cevap, gerçek kullanıma daha yakın; cevaba ne kadar sürede başladığını da ölçer.</p>' : '<p class="muted small">Bu tarayıcı konuşmayı tanımıyor; yazarak cevaplayacaksın. (Chrome ve Safari tanır.)</p>'}
+      </section>`;
+    else if (Q.phase === 'section') {
+      const s = O.SECTIONS[Q.sec];
+      body = `<section class="card test-card center">
+        <p class="kind">Bölüm ${Q.sec + 1}/3</p>
+        <h1>${s.title}</h1>
+        <p>${s.intro}</p>
+        <button class="btn big primary glow next" data-q="go">Başla</button>
+      </section>`;
+    } else body = testItem();
+    $app.innerHTML = head + body;
+    wireTest();
+  }
+
+  function testItem() {
+    const s = O.SECTIONS[Q.sec],
+      items = O.ITEMS[s.key],
+      it = items[Q.i];
+    const n = `${s.title} · ${Q.i + 1}/${items.length}`;
+    const I = Q.item || (Q.item = { replays: 0, played: false, t0: 0 });
+    const dunno = `<button class="btn ghost" data-q="no">${s.key === 'build' ? 'Bilmiyorum' : 'Anlamadım'}</button>`;
+    const replay =
+      I.played && I.replays < 1
+        ? `<button class="btn icon-lg" data-q="replay" aria-label="Bir daha dinle">↻</button>`
+        : `<button class="btn icon-lg" data-q="replay" disabled aria-label="Dinleniyor">▶</button>`;
+    if (s.key === 'listen') {
+      I.opts = I.opts || R.shuffle([it.ok].concat(it.wrong), rnd);
+      return `<section class="ex card">
+        <p class="kind">${n}</p>
+        <div class="actions center">${replay}</div>
+        <p class="muted small center">${I.played ? (I.replays < 1 ? 'Bir kez daha dinleyebilirsin.' : '') : 'Dinle…'}</p>
+        <div class="opts">${I.opts.map((o, k) => `<button class="opt" data-qopt="${k}">${esc(o)}</button>`).join('')}</div>
+        <div class="actions center">${dunno}</div>
+      </section>`;
+    }
+    const prompt =
+      s.key === 'respond'
+        ? `<div class="actions center">${replay}</div>`
+        : `<p class="tr big">${esc(it.tr)}</p>`;
+    let ans;
+    if (micOn()) {
+      if (I.listening) ans = '<p class="listen-now">🎙 Dinliyorum… konuş</p>';
+      else if (I.heard != null)
+        ans = `<p class="muted small">Duyduğum:</p><p class="en">“${esc(I.heard)}”</p>
+          <div class="actions center"><button class="btn primary glow" data-q="ok">Devam</button>${I.tries < 2 ? '<button class="btn" data-q="mic">🎤 Bir daha</button>' : ''}</div>`;
+      else if (s.key === 'build' || I.played)
+        ans = `${I.msg ? `<p class="msg">${esc(I.msg)}</p>` : ''}<div class="actions center"><button class="btn primary glow" data-q="mic">🎤 ${I.msg ? 'Bir daha' : 'Söyle'}</button>${I.msg ? '<button class="btn" data-q="totype">⌨️ Yazarak devam et</button>' : ''}</div>`;
+      else ans = '<p class="muted small center">Dinle…</p>';
+    } else
+      ans = `<form class="type-ans" data-form="q">
+          <input name="a" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="İngilizce cevabın" placeholder="İngilizce yaz" />
+          <button class="btn primary" type="submit">Tamam</button>
+        </form>`;
+    return `<section class="ex card">
+      <p class="kind">${n}</p>
+      ${prompt}
+      ${ans}
+      ${I.heard == null ? `<div class="actions center">${dunno}</div>` : ''}
+    </section>`;
+  }
+
+  function wireTest() {
+    const q = a => $app.querySelector(`[data-q="${a}"]`);
+    const on = (a, f) => q(a) && (q(a).onclick = f);
+    on('mic', () => {
+      if (Q.phase === 'intro') {
+        S.settings.mic = true;
+        save();
+        Q.phase = 'section';
+        return render();
+      }
+      startTestListen();
+    });
+    on('type', () => {
+      S.settings.mic = false;
+      save();
+      Q.phase = 'section';
+      render();
+    });
+    on('go', () => {
+      Q.phase = 'item';
+      render();
+    });
+    if (Q.phase !== 'item') return;
+    const s = O.SECTIONS[Q.sec],
+      it = O.ITEMS[s.key][Q.i],
+      I = Q.item;
+    const score = texts =>
+      s.key === 'respond'
+        ? texts.some(t => O.scoreRespond(it, t))
+        : texts.some(t => O.scoreBuild(it, t).ok);
+    on('no', () => testNext(false, null, ''));
+    on('totype', () => {
+      S.settings.mic = false;
+      save();
+      render();
+    });
+    on('ok', () => testNext(score(I.alts || [I.heard]), I.lat, I.heard));
+    on('replay', () => {
+      if (!I.played || I.replays >= 1) return;
+      I.replays++;
+      playCue();
+    });
+    $app
+      .querySelectorAll('[data-qopt]')
+      .forEach(b => (b.onclick = () => testNext(I.opts[+b.dataset.qopt] === it.ok, null, '')));
+    const f = $app.querySelector('[data-form="q"]');
+    if (f) {
+      f.a.focus({ preventScroll: true });
+      f.a.addEventListener('keydown', () => {
+        if (I.keyAt == null && I.t0) I.keyAt = performance.now();
+      });
+      f.onsubmit = e => {
+        e.preventDefault();
+        const v = f.a.value.trim();
+        if (!v) return;
+        testNext(score([v]), I.keyAt != null ? I.keyAt - I.t0 : null, v);
+      };
+    }
+    // Soru sesli ise bir kez kendiliğinden çalar; bitince süre başlar (konuşarak cevapta dinleme de).
+    function playCue() {
+      const rate = s.key === 'listen' ? O.RATE[it.lvl] : 0.95;
+      I.played = false;
+      TTS.sayAt(it.en, rate, () => {
+        if (Q && Q.item === I) {
+          I.played = true;
+          I.t0 = performance.now();
+          if (s.key === 'respond' && micOn() && !I.listening && I.heard == null) startTestListen();
+          else render();
+        }
+      });
+    }
+    if ((s.key === 'listen' || s.key === 'respond') && !I.started) {
+      I.started = true;
+      setTimeout(playCue, 300);
+    }
+    if (s.key === 'build' && !I.t0) I.t0 = performance.now();
+  }
+
+  function startTestListen() {
+    const I = Q.item;
+    I.listening = true;
+    I.msg = '';
+    I.tries = (I.tries || 0) + 1;
+    MIC.listen(
+      (err, alts) => {
+        if (!Q || Q.item !== I) return;
+        I.listening = false;
+        if (err) {
+          I.msg = MICERR[err] || 'Olmadı, bir daha dene.';
+        } else {
+          I.alts = alts;
+          I.heard = alts[0];
+        }
+        render();
+      },
+      ts => {
+        if (I.lat == null && I.t0) I.lat = ts - I.t0;
+      }
+    );
+    render();
+  }
+
+  function renderLevel() {
+    const L = lastTest();
+    if (!L) {
+      location.replace('#olcum');
+      return;
+    }
+    const t = today();
+    const adv = curAdvice();
+    const meter = k => {
+      const lvl = L[k];
+      return `<div class="meter-row">
+        <span class="m-name">${SKILL[k]}</span>
+        <span class="meter" role="img" aria-label="${SKILL[k]}: ${O.LABELS[lvl + 1]}">${O.LABELS.map((_, j) => `<i class="${j <= lvl + 1 ? 'on' : ''}"></i>`).join('')}</span>
+        <b class="m-lvl">${O.LABELS[lvl + 1]}</b>
+      </div>`;
+    };
+    const prefer =
+      adv.prefer === 'them'
+        ? 'yeni kartların çoğu sana söylenecek cümlelerden gelecek (dinleme)'
+        : 'yeni kartların çoğu senin söyleyeceğin cümlelerden gelecek';
+    const rate = { 0.75: 'yavaş', 0.9: 'normal', 1.05: 'doğal hız' }[adv.rate] || 'normal';
+    const lis = [
+      'Öğreniciler için çok yavaş, kısa kayıtlar; metnini okuyarak dinle.',
+      'Öğreniciler için kısa bölümler (ör. BBC Learning English “6 Minute English”): önce metniyle, sonra metinsiz.',
+      '“6 Minute English” metinsiz; bildiğin bir diziyi İngilizce ses ve İngilizce altyazıyla.',
+      'Normal hızda podcast ve diziler; İngilizce altyazıyla ya da altyazısız.'
+    ][Math.max(0, L.listen)];
+    const hist =
+      S.tests.length >= 2
+        ? `<h2>Geçmiş ölçümler</h2>
+          <table class="hist"><thead><tr><th>Tarih</th><th>Dinleme</th><th>Cevap</th><th>Kurma</th><th>Süre</th></tr></thead><tbody>
+          ${S.tests
+            .slice()
+            .reverse()
+            .map(
+              x =>
+                `<tr><td>${dayLabel(x.day)}</td><td>${O.LABELS[x.listen + 1]}</td><td>${O.LABELS[x.respond + 1]}</td><td>${O.LABELS[x.build + 1]}</td><td>${x.lat != null ? secs(x.lat) : '–'}</td></tr>`
+            )
+            .join('')}</tbody></table>`
+        : '';
+    const review = O.SECTIONS.map(s => {
+      const rows = O.ITEMS[s.key]
+        .map(it => {
+          const r = L.res && L.res[it.id];
+          const mark = !r ? '–' : r.ok ? '✓' : '✗';
+          const main =
+            s.key === 'listen'
+              ? `${esc(it.en)}<br><span class="muted">${esc(it.ok)}</span>`
+              : s.key === 'respond'
+                ? `${esc(it.en)}<br><span class="muted">Örnek cevap: ${esc(it.model)}${r && r.said ? ` · Senin: “${esc(r.said)}”` : ''}</span>`
+                : `${esc(it.tr)}<br><span class="muted">${esc(it.alts[0])}${r && r.said ? ` · Senin: “${esc(r.said)}”` : ''}</span>`;
+          return `<li><span class="mk ${r && r.ok ? 'ok' : 'bad'}" aria-label="${mark === '✓' ? 'doğru' : mark === '✗' ? 'yanlış' : 'sorulmadı'}">${mark}</span><span>${main}</span></li>`;
+        })
+        .join('');
+      return `<h3>${s.title}</h3><ul class="rev">${rows}</ul>`;
+    }).join('');
+    const nextDay = L.day + 30;
+    $app.innerHTML = `
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
+      <h1>Seviyen</h1>
+      <section class="card">
+        ${meter('listen')}${meter('respond')}${meter('build')}
+        <p class="muted small">${dayLabel(L.day)} · ${L.mode === 'mic' ? 'konuşarak' : 'yazarak'}${L.lat != null ? ` · cevaba başlama süren ${secs(L.lat)}` : ''}</p>
+      </section>
+      <section class="card adv">
+        <p><b>Buna göre</b></p>
+        <ul>
+          <li>Önce <b>${SKILL[adv.weakest].toLowerCase()}</b> üzerinde duracağız: ${prefer}.</li>
+          <li>Konuşma hızı <b>${rate}</b> olarak ayarlandı.</li>
+          ${adv.probeMe || adv.probeThem ? '<li>Yeni bir kalıbı öğretmeden önce bir kez soracağım; biliyorsan atlanır. Bilmesen bile önce denemek, sonradan öğrenmeyi güçlendirir.</li>' : '<li>Yeni kalıplar baştan, adım adım gelecek.</li>'}
+          <li><b>Günlük dinleme:</b> ${lis}</li>
+          ${L.lat != null ? '<li>Cevaba başlama süren ilk ölçümün; sonraki ölçümlerde bununla karşılaştıracağız.</li>' : ''}
+        </ul>
+        <a class="btn big primary glow" href="#tur">Tura başla</a>
+      </section>
+      ${hist}
+      <details class="card how"><summary>Cevapların</summary>${review}</details>
+      <p class="muted small">Sonraki ölçüm: ${dayLabel(nextDay)} civarı. Daha sık ölçmek ilerlemeyi göstermez; ayda bir yeter.</p>
+      <a class="btn ghost" href="#olcum">${O.retestDue(S.tests, t) ? 'Yeniden ölç' : 'Yine de şimdi yeniden ölç'}</a>`;
   }
 
   // ---------------- ayarlar

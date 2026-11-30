@@ -651,3 +651,146 @@ label.switch {
     transition: none;
   }
 }
+
+/* seviye ölçümü */
+.test-cta {
+  margin-bottom: 10px;
+  text-align: center;
+}
+.test-cta p {
+  margin: 0.2rem 0;
+}
+.test-cta .btn {
+  margin-top: 0.6rem;
+}
+.level-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  justify-content: center;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.level-strip:hover {
+  border-color: var(--accent);
+}
+.level-strip .due {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.test-card h1 {
+  margin-top: 0;
+}
+.test-card.center {
+  text-align: center;
+}
+.type-ans {
+  display: flex;
+  gap: 8px;
+  margin: 1rem 0 0.4rem;
+}
+.type-ans input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1rem;
+}
+.listen-now {
+  color: var(--bad);
+  font-weight: 600;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.btn.icon-lg:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.meter-row {
+  display: grid;
+  grid-template-columns: 7.5em 1fr 4.5em;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.m-name {
+  font-weight: 500;
+}
+.m-lvl {
+  text-align: right;
+}
+.meter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+.meter i {
+  height: 10px;
+  background: var(--surface-2);
+}
+.meter i:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.meter i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.meter i.on {
+  background: var(--accent);
+}
+.adv {
+  margin-top: 10px;
+}
+.adv p {
+  margin-top: 0;
+}
+.adv li {
+  margin: 0.4rem 0;
+}
+.hist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  background: var(--surface);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.hist th,
+.hist td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.hist th {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.rev {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.rev li {
+  display: flex;
+  gap: 10px;
+}
+.mk {
+  font-weight: 700;
+  width: 1.2em;
+  flex: none;
+}
+.mk.ok {
+  color: var(--ok);
+}
+.mk.bad {
+  color: var(--bad);
+}
+@media (prefers-reduced-motion: reduce) {
+  .listen-now {
+    animation: none;
+  }
+}

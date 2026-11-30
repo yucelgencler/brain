@@ -15,6 +15,7 @@ Deneme yanılma yok. Her özellik, kanıtı sağlam bir öğrenme ilkesine dayan
 | Kalıp ve çeşitleme | Sık geçen parçalar tek birim olur; çeşitleme ezberi kurala çevirir | Orta–güçlü | "Can I have a ___?" |
 | Hızlanma | Tekrarlı ve hızlı kullanım bilgiyi beceriye çevirir | Orta | Cevaba başlama süresi |
 | Hatanın hemen düzeltilmesi | Beklenenle olan arasındaki fark öğretir | Orta–güçlü | Mikrofon, Claude; hatalar kart olur |
+| Önce denemek | Öğrenmeden önce cevabı denemek, yanlış olsa bile sonraki öğrenmeyi güçlendirir | Orta–güçlü | Yeni kart önce bir kez sorulur; bilinirse atlanır |
 | Gerçek konuşma | Beklenmedik bir şeye anında cevap vermeyi öğretir | Orta | Haftada 1–2 |
 
 **Kullanılmayanlar:** "görsel/işitsel öğrenen" ayrımı, uykuda dinleme, bağlamsız kelime listesi, yalnızca dizi izlemek.
@@ -44,7 +45,7 @@ Deneme yanılma yok. Her özellik, kanıtı sağlam bir öğrenme ilkesine dayan
 
 ## Araç yol haritası
 
-1. Seviye ölçümü: dinleme, cevap verme, cümle kurma; cevap süresiyle. Aylık tekrar ve ilerleme grafiği.
+1. ✓ Seviye ölçümü: dinleme, cevap verme, cümle kurma; cevap süresiyle. Aylık tekrar, geçmiş ölçümler tablosu. Sonuca göre zayıf beceri öne alınır, konuşma hızı ayarlanır, yeni kartlar önce denenir.
 2. Her alıştırma sesli cevapla biter; şıklar yalnızca ilk karşılaşmada.
 3. Kalıp çeşitlemeleri.
 4. Farklı sesler ve hızlar.
