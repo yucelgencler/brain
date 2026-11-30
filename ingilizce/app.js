@@ -30,7 +30,8 @@
       intro: r.intro || { day: -1, n: 0 },
       streak: r.streak || { last: -1, n: 0 },
       tests: r.tests || [],
-      story: r.story || {}
+      story: r.story || {},
+      hunt: r.hunt || []
     };
   }
   function load() {
@@ -263,6 +264,7 @@
     if (a === 'olcum') return { name: 'test' };
     if (a === 'seviye') return { name: 'level' };
     if (a === 'yol') return b != null && b !== '' ? { name: 'episode', i: +b } : { name: 'story' };
+    if (a === 'av') return { name: 'hunt' };
     if (a === 'yerlestir' && b != null) return { name: 'session', key: 'yol:' + b };
     return { name: 'home' };
   }
@@ -273,6 +275,7 @@
     P = null; // rol yapma
   window.addEventListener('hashchange', () => {
     T = E = P = Q = Y = null;
+    if (route().name !== 'hunt') H = null;
     MIC.stop();
     if (TTS.ok) speechSynthesis.cancel();
     render();
@@ -289,6 +292,7 @@
     if (r.name === 'test') return renderTest();
     if (r.name === 'level') return renderLevel();
     if (r.name === 'story') return renderStoryList();
+    if (r.name === 'hunt') return renderHunt();
     if (r.name === 'episode') return renderEpisode(r.i);
     return renderHome();
   }
@@ -345,6 +349,7 @@
       ${levelBox}
       <section class="card today">${todayBox}</section>
       ${storyBox(!!lt && !n)}
+      ${huntBox()}
       ${groups}
       <h2>Senin</h2><div class="grid">${tile(mineScene())}</div>
       <details class="how card">
@@ -1460,6 +1465,249 @@
           <a class="btn ghost" href="#">Ana sayfa</a>
         </div>
       </section>`;
+  }
+
+  // ---------------- Kalıp avı
+  const HU = window.YI_HUNT;
+  let H = null; // { p, step: 'model' | 'make' | 'saved', text, warns, unsure, checked }
+  const frameHtml = p =>
+    `${esc(p.pre)} <span class="blank">___</span>${p.post === '?' || p.post === '.' ? '' : ' '}${esc(p.post)}`;
+  const pending = () => S.hunt.filter(x => !x.done);
+
+  function huntBox() {
+    const t = today(),
+      n = S.hunt.filter(x => x.day === t).length,
+      w = pending().length;
+    return `<a class="card story-box hunt-box" href="#av"><span><b>🔎 Kalıp avı</b> <span class="muted small">· gördüğün şeylerle cümle kur</span></span><span class="muted small">${n ? `bugün ${n} cümle` : 'Dene'}${w ? ` · ${w} kontrol bekliyor` : ''}</span></a>`;
+  }
+
+  function renderHunt() {
+    if (H && H.p) return renderHuntMake(HU.PATTERNS.find(p => p.key === H.p));
+    const items = pending();
+    const rows = items
+      .map(
+        x => `<li class="hrow" data-hid="${x.id}">
+          <div class="hrow-top"><span class="en">${esc(x.text)}</span>${x.unsure ? '<span class="tag">emin değilim</span>' : ''}${x.warn ? '<span class="tag warn">uyarı vardı</span>' : ''}</div>
+          <div class="hrow-fix">
+            <input name="en" lang="en" value="${esc(x.text)}" aria-label="Düzeltilmiş İngilizce" autocomplete="off" spellcheck="false" />
+            <input name="tr" placeholder="Türkçesi (kısaca)" aria-label="Türkçesi" autocomplete="off" />
+            <button class="btn small primary" data-hcard="${x.id}">Kart yap</button>
+            <button class="btn small ghost" data-hdel="${x.id}" aria-label="Sil">✕</button>
+          </div>
+          <p class="hwarn" hidden></p>
+        </li>`
+      )
+      .join('');
+    $app.innerHTML = `
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
+      <h1>🔎 Kalıp avı</h1>
+      <p class="muted">Gün içinde bir şey gördüğünde bir kalıba koy. Önce örneği söyle, sonra kendi cümleni kur ve <b>bir kez</b> sesli söyle. Kontrol edilmemiş cümleyi tekrar etme; akşam birlikte kontrol ederiz.</p>
+      <div class="hunt-pats">${HU.PATTERNS.map(
+        p => `<button class="card hpat" data-hp="${p.key}">
+          <span class="hpat-frame">${frameHtml(p)}</span>
+          <span class="muted small">${esc(p.tr)} · örnek: ${esc(p.model)}</span>
+        </button>`
+      ).join('')}</div>
+      ${
+        items.length
+          ? `<section class="card hcheck">
+          <h2>Akşam kontrolü · ${items.length} cümle</h2>
+          <ol class="steps">
+            <li>Cümleleri Claude’a gönder. Önce yalnız ipucu verecek, doğrusunu söylemeyecek.
+              <div class="actions"><button class="btn" data-hcopy>Komutu kopyala</button><a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude’u aç ↗</a></div>
+              <div id="promptBox" hidden><textarea rows="8" readonly></textarea></div></li>
+            <li>İpucuna göre cümleyi kendin düzelt. Claude onaylayınca Türkçesini yaz ve <b>Kart yap</b>. Yanlış hâli silinir, doğrusu tekrar turuna girer.</li>
+          </ol>
+          <ul class="hlist">${rows}</ul>
+        </section>`
+          : ''
+      }`;
+    $app.querySelectorAll('[data-hp]').forEach(
+      b =>
+        (b.onclick = () => {
+          H = { p: b.dataset.hp, step: 'model' };
+          render();
+        })
+    );
+    const cp = $app.querySelector('[data-hcopy]');
+    if (cp)
+      cp.onclick = async () => {
+        const text = HU.claudePrompt(items);
+        try {
+          await navigator.clipboard.writeText(text);
+          toast('Kopyalandı. Claude’da yeni sohbete yapıştır.');
+        } catch (e) {
+          const box = document.getElementById('promptBox');
+          box.hidden = false;
+          box.querySelector('textarea').value = text;
+          box.querySelector('textarea').select();
+        }
+      };
+    $app.querySelectorAll('[data-hdel]').forEach(
+      b =>
+        (b.onclick = () => {
+          S.hunt = S.hunt.filter(x => x.id !== b.dataset.hdel);
+          save();
+          render();
+        })
+    );
+    $app.querySelectorAll('[data-hcard]').forEach(
+      b =>
+        (b.onclick = () => {
+          const li = b.closest('.hrow'),
+            x = S.hunt.find(k => k.id === b.dataset.hcard);
+          const en = li.querySelector('[name=en]').value.trim().replace(/\s+/g, ' '),
+            tr = li.querySelector('[name=tr]').value.trim().replace(/\s+/g, ' ');
+          const warn = li.querySelector('.hwarn');
+          const p = HU.PATTERNS.find(k => k.key === x.p);
+          const ws = p ? HU.check(p, en) : [];
+          if (!en || !tr) {
+            warn.hidden = false;
+            warn.textContent = !en
+              ? 'İngilizce boş olamaz.'
+              : 'Türkçesini de yaz; tekrar turunda ipucu olacak.';
+            return;
+          }
+          if (ws.length && !li.dataset.forced) {
+            warn.hidden = false;
+            warn.textContent = ws.map(w => w.msg).join(' ') + ' Claude doğru dediyse bir daha bas.';
+            li.dataset.forced = '1';
+            return;
+          }
+          S.custom.push({
+            id: 'mine:' + Date.now().toString(36),
+            en: /[.?!]$/.test(en) ? en : en + (p ? p.post.slice(-1) : '.'),
+            tr
+          });
+          S.hunt = S.hunt.filter(k => k.id !== x.id);
+          save();
+          toast('Kart oldu. Tekrar turunda karşına çıkacak.');
+          render();
+        })
+    );
+  }
+
+  function renderHuntMake(p) {
+    const back = `<header class="top"><a class="btn ghost" href="#av" data-hback>← Kalıplar</a></header>`;
+    let body;
+    if (H.step === 'model')
+      body = `<p class="kind">Önce örneği söyle</p>
+        <p class="hpat-frame big">${frameHtml(p)}</p>
+        <p class="en big">${esc(p.model)}</p>
+        <p class="muted small">${esc(p.modelTr)}</p>
+        <div class="actions center">${play(p.model)}${playSlow(p.model)}${micOn() ? `<button class="btn ${MIC.busy ? 'listening' : ''}" data-h="mic-model">${MIC.busy ? '🎙 Dinliyorum…' : '🎤 Söyle'}</button>` : ''}</div>
+        ${H.heard ? `<p class="diff">${diffHtml(H.heard)}</p>` : ''}
+        <button class="btn big primary glow next" data-h="go">${micOn() ? 'Devam' : 'Söyledim · Devam'}</button>`;
+    else if (H.step === 'make') {
+      const res = H.checked
+        ? H.warns.length
+          ? `<ul class="hwarns">${H.warns.map(w => `<li><b>${esc(w.msg)}</b>${w.hint ? `<br><span class="muted small">${esc(w.hint)}</span>` : ''}</li>`).join('')}</ul>
+             <div class="actions center"><button class="btn primary" data-h="fix">Düzelt</button><button class="btn ghost" data-h="save">Yine de kaydet</button></div>`
+          : `<p class="verdict ok">✓ Sık hatalardan biri yok.</p><p class="muted small">Şimdi bir kez sesli söyle ve kaydet. Doğruluğunu akşam kesinleştireceğiz.</p>
+             <button class="btn big primary glow next" data-h="save">Söyledim · Kaydet</button>`
+        : '';
+      body = `<p class="kind">Etrafına bak · gördüğün bir şeyle kur</p>
+        <p class="hpat-frame big">${frameHtml(p)}</p>
+        <p class="muted small">${esc(p.tr)}</p>
+        ${H.ex ? `<p class="hex">${p.ex.map(e => `<span class="tag">${esc(e)}</span>`).join(' ')}</p><p class="muted small">${esc(p.tip)}</p>` : '<button class="linkbtn" data-h="ex">Örnek kelimeler</button>'}
+        <form class="type-ans" data-form="h">
+          <input name="a" lang="en" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(H.text != null ? H.text : p.pre + ' ')}" aria-label="Cümlen" />
+          ${micOn() ? `<button class="btn ${MIC.busy ? 'listening' : ''}" type="button" data-h="mic" aria-label="Söyle">🎤</button>` : ''}
+          <button class="btn primary" type="submit">Kontrol</button>
+        </form>
+        <label class="switch small"><input type="checkbox" id="hUnsure" ${H.unsure ? 'checked' : ''}/> Emin değilim (akşam ilk sıraya alınır)</label>
+        ${H.msg ? `<p class="msg">${esc(H.msg)}</p>` : ''}
+        ${res}`;
+    } else
+      body = `<p class="verdict ok">Kaydedildi.</p>
+        <p class="en">${esc(H.text)}</p>
+        <p class="muted small">Bunu şimdilik tekrar etme. Akşam kontrolünden sonra kart olacak.</p>
+        <div class="actions center"><button class="btn primary glow" data-h="again">Başka bir cümle</button><a class="btn ghost" href="#av" data-hback>Kalıplar</a></div>`;
+    $app.innerHTML = back + `<section class="ex card hunt">${body}</section>`;
+    if (H.step === 'model' && !H.played) {
+      H.played = true;
+      setTimeout(() => TTS.say(p.model), 250);
+    }
+    const q = a => $app.querySelector(`[data-h="${a}"]`);
+    const on = (a, f) => q(a) && (q(a).onclick = f);
+    $app.querySelectorAll('[data-hback]').forEach(
+      a =>
+        (a.onclick = e => {
+          e.preventDefault();
+          H = null;
+          if (location.hash !== '#av') location.hash = 'av';
+          else render();
+        })
+    );
+    on('go', () => {
+      H = { p: p.key, step: 'make' };
+      render();
+    });
+    on('again', () => {
+      H = { p: p.key, step: 'make' };
+      render();
+    });
+    on('ex', () => {
+      H.ex = true;
+      render();
+    });
+    const u = document.getElementById('hUnsure');
+    if (u) u.onchange = e => (H.unsure = e.target.checked);
+    const f = $app.querySelector('[data-form="h"]');
+    if (f) {
+      if (!H.checked) {
+        f.a.focus({ preventScroll: true });
+        f.a.setSelectionRange(f.a.value.length, f.a.value.length);
+      }
+      f.a.oninput = () => {
+        H.text = f.a.value;
+        H.checked = false;
+      };
+      f.onsubmit = e => {
+        e.preventDefault();
+        H.text = f.a.value.trim();
+        H.warns = HU.check(p, H.text);
+        H.checked = true;
+        render();
+      };
+    }
+    on('fix', () => {
+      H.checked = false;
+      render();
+    });
+    on('save', () => {
+      S.hunt.push({
+        id: 'h' + Date.now().toString(36),
+        day: today(),
+        p: p.key,
+        text: H.text,
+        unsure: !!H.unsure,
+        warn: H.warns.length > 0
+      });
+      save();
+      H.step = 'saved';
+      render();
+    });
+    const mic = (target, k) =>
+      on(k, () => {
+        if (MIC.busy) return MIC.stop();
+        H.msg = '';
+        MIC.listen((err, alts) => {
+          if (!H) return;
+          if (err) H.msg = MICERR[err] || 'Olmadı, bir daha dene.';
+          else if (target === 'model') H.heard = R.best(alts, p.model);
+          else {
+            // Duyulanı kutuya yaz; tanıma yanlış duyduysa düzeltebilirsin.
+            const a = alts[0] || '';
+            H.text = a.charAt(0).toUpperCase() + a.slice(1);
+            H.checked = false;
+          }
+          render();
+        });
+        render();
+      });
+    mic('model', 'mic-model');
+    mic('make', 'mic');
   }
 
   // ---------------- seviye ölçümü

@@ -1,5 +1,5 @@
 // Uçakta, internet yokken de açılsın: önce ağ, olmazsa son kayıtlı kopya.
-const CACHE = 'yolda-ingilizce-v3';
+const CACHE = 'yolda-ingilizce-v4';
 const FILES = [
   './',
   'index.html',
@@ -8,6 +8,7 @@ const FILES = [
   'srs.js',
   'olcum.js',
   'yolculuk.js',
+  'kalip.js',
   'app.js'
 ];
 

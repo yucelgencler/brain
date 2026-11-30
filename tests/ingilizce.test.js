@@ -5,6 +5,7 @@ const D = require('../ingilizce/data.js');
 const R = require('../ingilizce/srs.js');
 const O = require('../ingilizce/olcum.js');
 const Y = require('../ingilizce/yolculuk.js');
+const HU = require('../ingilizce/kalip.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -321,6 +322,38 @@ test('ölçüt: yeni kart iki doğru ister, görülmüş kart bir', () => {
   assert.strictEqual(R.needHits(undefined), 2);
   assert.strictEqual(R.needHits(R.meet(undefined, 5)), 2);
   assert.strictEqual(R.needHits(R.grade(R.meet(undefined, 5), false, 5)), 1);
+});
+
+test('Kalıp avı: örnekler temiz, sık hatalar yakalanır', () => {
+  const P = k => HU.PATTERNS.find(p => p.key === k);
+  for (const p of HU.PATTERNS) {
+    assert.deepStrictEqual(HU.check(p, p.model), [], 'örnek cümle uyarı almamalı: ' + p.model);
+    for (const e of p.ex) {
+      const s = `${p.pre} ${e}${p.post === '?' || p.post === '.' ? '' : ' '}${p.post}`;
+      assert.deepStrictEqual(HU.check(p, s), [], 'örnek kelime uyarı almamalı: ' + s);
+    }
+  }
+  const has = (k, s, re) =>
+    assert.ok(
+      HU.check(P(k), s).some(w => re.test(w.msg)),
+      s
+    );
+  has('have', 'Can I have a water?', /sayılamaz/);
+  has('have', 'Can I have a apple?', /an apple/);
+  has('need', 'I need a umbrella', /an umbrella/);
+  has('near', 'Is there an university near here?', /a university/);
+  has('have', 'Can I have two chair?', /two chairs/);
+  has('need', 'I need pen', /a \/ an/);
+  has('have', 'Can I get a chair?', /iskelet/);
+  has('where', 'Where is the the exit?', /fazla/);
+  assert.deepStrictEqual(HU.check(P('need'), 'I need an hour.'), []);
+  assert.deepStrictEqual(HU.check(P('near'), 'Is there a university near here?'), []);
+  const pr = HU.claudePrompt([
+    { text: 'I need pen', unsure: false },
+    { text: 'Can I have a water?', unsure: true }
+  ]);
+  assert.ok(/1\. Can I have a water\?\s+\(not sure\)/.test(pr), 'emin olunmayan ilk sırada');
+  assert.ok(/do NOT give the correct sentence/.test(pr));
 });
 
 console.log(`\n${passed} test geçti.`);

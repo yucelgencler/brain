@@ -855,3 +855,116 @@ a.story-box:hover {
 .stumbles li {
   align-items: center;
 }
+
+/* Kalıp avı */
+.hunt-box {
+  margin-top: 10px;
+}
+.hunt-pats {
+  display: grid;
+  gap: 8px;
+  margin: 1rem 0;
+}
+.hpat {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 14px 16px;
+}
+.hpat:hover {
+  border-color: var(--accent);
+}
+.hpat-frame {
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+.hpat-frame.big {
+  font-size: 1.4rem;
+  margin: 0.2rem 0;
+}
+.blank {
+  display: inline-block;
+  min-width: 3em;
+  border-bottom: 2px solid var(--accent);
+  color: var(--accent);
+  text-align: center;
+}
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  margin: 2px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+}
+.tag.warn {
+  color: var(--bad);
+}
+.hunt .type-ans input {
+  font-size: 1.15rem;
+}
+.hwarns {
+  text-align: left;
+  padding-left: 1.2em;
+}
+.hwarns li {
+  margin: 0.4rem 0;
+  color: var(--bad);
+}
+.hwarns .muted {
+  color: var(--ink-2);
+}
+.hcheck h2 {
+  margin-top: 0;
+}
+.hcheck .steps li {
+  margin: 0.4rem 0;
+}
+.hlist {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 10px;
+}
+.hrow {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+}
+.hrow-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.hrow-fix {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto auto;
+  gap: 6px;
+}
+.hrow-fix input {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .hrow-fix {
+    grid-template-columns: 1fr auto;
+  }
+  .hrow-fix input {
+    grid-column: 1 / -1;
+  }
+}
+.hwarn {
+  color: var(--bad);
+  font-size: 0.9rem;
+  margin: 6px 0 0;
+}
+.btn.small {
+  min-height: 36px;
+  padding: 0.3em 0.8em;
+  font-size: 0.9rem;
+}

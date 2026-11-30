@@ -71,6 +71,7 @@ Yapılanlar:
 - ✓ Karşı taraf farklı seslerle konuşur.
 - ✓ Türkçe ipucu adım adım geri çekilir.
 - ✓ **Yolculuk:** 12 bölümlük tek hikâye (check-in → uçak → pasaport → şehir → otel → yemek → fuar → eczane → fiyat → veda → dönüş). İlk oynayışta kalıplarla tanışılır, ardından yerleştirilir; sonraki oynayışlarda karşı taraf başka sözlerle konuşur, değerler değişir, bir aksilik çıkar. Takılınan kalıplar bir sonraki turda sorulur. Genel turda yeni kartlar yalnız oynanmış bölümlerin sahnelerinden gelir.
+- ✓ **Kalıp avı (deneme, 4 kalıp):** Gün içinde gördüğün şeyle sabit bir kalıbın boşluğunu doldurursun (kendi ürettiğin cümle + kalıbı farklı kelimelerle kullanmak). Önce örnek cümle söylenir; en sık hatalar (a/an, sayılamayanlar, çoğul, eksik "a", bozulmuş iskelet) hemen yakalanır; cümle bir kez söylenip kaydedilir, kontrol edilmeden tekrar edilmez. Akşam Claude önce ipucu verir, düzeltilen cümle kart olur, yanlışı silinir.
 - ✓ **Ölçüte kadar öğrenme:** Yeni kart bugün 2 kez doğru hatırlanmadan ertesi güne geçmez; ikinci hatırlama daha zordur (dizmek yerine söylemek, seçmek yerine tekrar etmek). Günde 5 yeni kalıp önerilir.
 
 Sıradakiler (beklenen kazanca göre):
