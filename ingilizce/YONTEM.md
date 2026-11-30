@@ -1,55 +1,86 @@
 # Yolda İngilizce — yöntem
 
-Deneme yanılma yok. Her özellik, kanıtı sağlam bir öğrenme ilkesine dayanır. Kanıtı zayıf olan fikirler eklenmez.
+Deneme yanılma yok. Her özellik, kanıtı sağlam bir öğrenme ilkesine dayanır. Kanıtların ayrıntısı ve kaynakları: [KANIT.md](KANIT.md) (araştırılmış ve çürütülmeye çalışılmış).
+
+## Temel fikir: üç katman
+
+1. **Bölüm (hikâye, görev):** Yeni kalıplarla, amacı olan bir yolculuğun içinde tanışılır. Anlam ve gerçek kullanıma benzeyen koşullar buradan gelir.
+2. **Aralıklı, sesli hatırlama:** Kalıplar hikâyeden çıkarılıp sahneler karışık sorulur. Kalıcılığı bu sağlar.
+3. **Değişen tekrar:** Sahneye her seferinde başka bir varyantla dönülür. Akıcılığı bu sağlar ve kalıbın tek bir senaryoya bağlanmasını önler.
+
+Hikâye tek başına kalıcılık sağlamaz, kart da tek başına gerçek konuşmaya hazırlamaz. Üçünü doğrudan karşılaştıran bir çalışma yok; bu, ayrı ayrı sağlam bulgulardan yapılmış bir sentez.
 
 ## İlkeler
 
 | İlke | Beyinde ne oluyor | Kanıt | Araçta |
 |---|---|---|---|
-| Hatırlamaya çalışmak | Cevabı aramak o yolu güçlendirir; tekrar okumak güçlendirmez | Güçlü | Her kart senin cevabınla biter |
-| Aralıklı tekrar | Unutmaya başlamışken hatırlamak bilgiyi daha kalıcı kılar | Güçlü | 1, 3, 7, 14… gün |
-| Sesli söylemek | Sesli söylenen sessiz okunandan iyi hatırlanır; konuşma bir kas becerisidir | Güçlü | Cevaplar sesli |
-| Uyku | Gün içinde öğrenilen yeni kelime uykuda kalıcı belleğe yerleşir | Güçlü | Her gün az; toplu çalışma yok |
-| Bol, anlaşılır dinleme | Kelimelerin ~%95'i anlaşılmazsa dinlemeden öğrenilmez | Güçlü | Seviyeye uygun günlük dinleme |
-| Çok sesten dinleme | Kulak tek bir sese değil, sesin kendisine alışır | Güçlü (anlama) | Farklı sesler ve hızlar |
-| Kalıp ve çeşitleme | Sık geçen parçalar tek birim olur; çeşitleme ezberi kurala çevirir | Orta–güçlü | "Can I have a ___?" |
-| Hızlanma | Tekrarlı ve hızlı kullanım bilgiyi beceriye çevirir | Orta | Cevaba başlama süresi |
-| Hatanın hemen düzeltilmesi | Beklenenle olan arasındaki fark öğretir | Orta–güçlü | Mikrofon, Claude; hatalar kart olur |
-| Önce denemek | Öğrenmeden önce cevabı denemek, yanlış olsa bile sonraki öğrenmeyi güçlendirir | Orta–güçlü | Yeni kart önce bir kez sorulur; bilinirse atlanır |
-| Gerçek konuşma | Beklenmedik bir şeye anında cevap vermeyi öğretir | Orta | Haftada 1–2 |
+| Hatırlamaya çalışmak | Cevabı aramak o yolu güçlendirir; tekrar okumak yalnız tanıdıklık verir | Güçlü | Her kart senin cevabınla biter |
+| Aralıklı tekrar | Biraz unutulmuşken hatırlamak izi daha kalıcı kılar; aralığın şekli değil miktarı önemli | Güçlü | 1, 3, 7… 120 gün |
+| Bellekten üretmek | Konuşma, sesi bellekten kurmayı ister; taklit etmek bunu eğitmez | Orta | Durumdan ya da sözden İngilizce söylemek |
+| Pratik hedef beceriye benzemeli | Seçmek tanımayı, sesli üretmek konuşmayı eğitir | Orta | Şık yalnız ilk yoklamada |
+| Ölçüte kadar öğrenmek | Yeni kart ilk gün 2–3 kez, sonraki her oturumda bir kez doğru hatırlanmalı | Orta | (yapılacak) |
+| Kalıplar | Kalıp tek parça çağrılır; dikkat anlama kalır, duraklama azalır | Orta | Kalıp cümle kartları |
+| Değişen görev tekrarı | Ne söyleneceği hazır olunca dikkat akıcılığa kayar; kelimesi kelimesine aynı tekrar az kazandırır | Orta | (yapılacak: değişen rol yapma) |
+| Geri bildirim | Fark edilen açık izi güçlendirir; önce ipucu, sonra model | Orta | Eksik kelime gösterimi |
+| Ses ayırt etme (çok sesli) | Beyin hangi ses ipucunun önemli olduğunu yeniden öğrenir | Güçlü (algı) | Farklı sesler; (yapılacak: ses ayırt etme) |
+| Anlaşılır dinleme | Kelimelerin ~%95'i bilinmiyorsa dinleme akışı kopar | Orta | Seviyeye göre dinleme önerisi |
+| Hedef anlaşılırlık | Aksan ile anlaşılırlık ancak kısmen ilişkili | Güçlü | Aksan puanı yok |
+| Uyku | Yeni iz uykuda kalıcı kelime ağına katılır; yaşla zayıflar | Orta | İlk tekrar ertesi gün |
+| Gerçek insanla konuşma | Uygulama tek başına sınırlı; öğretmenle kazanç belirgin biçimde büyük | Orta | Haftada bir |
+| Eğer-o zaman planı | Çalışma bir duruma bağlanınca başlamak iradeye kalmaz | Orta | "Kahvemi koyunca 10 dakika" |
 
-**Kullanılmayanlar:** "görsel/işitsel öğrenen" ayrımı, uykuda dinleme, bağlamsız kelime listesi, yalnızca dizi izlemek.
+**Bel bağlanmayanlar:** önce denemek (faydası zayıf; kısa ve puansız kalır), sesli okumayı hafıza hilesi sanmak, çok fazla ses çeşidi (A2'de fark göstermedi), gölgelemeyi konuşma pratiği saymak, konuşma tanıma geçti diye anlaşılır olduğunu varsaymak.
+
+**Kullanılmayanlar (efsane):** "görsel/işitsel öğrenen" ayrımı, uykuda dinleyerek öğrenmek, beyin oyunları.
+
+**Not:** Bağlamsız tekrar kötü değildir. Doğrusu: *bağlamda tanış, bağlamsız da hatırla.*
 
 ## Çocuğun avantajını küçük hilelerle taklit etmek
 
-Çocuk gibi her şeyi İngilizce yaşayamayız. Onun avantajlarını ucuz yollarla taklit ederiz.
-
 | Çocukta | Bizim hilemiz | Kanıt |
 |---|---|---|
-| Binlerce saat ses | Bildiğin bir diziyi İngilizce ses ve **İngilizce** altyazıyla yeniden izlemek. Hikâyeyi bildiğin için anlarsın. | Güçlü: yabancı dilde altyazı, ana dildekinden iyi |
-| Aynı cümleleri her gün duymak | Aynı kısa kaydı birkaç gün üst üste dinlemek | Orta |
-| Anlam durumdan gelir | Türkçe geri çekilir: çeviri → durum → İngilizce söz | Orta–güçlü |
-| Günlük rutinler | Kendi rutinini kısa İngilizce cümlelerle sesli anlatmak ("I'm making coffee.") | Orta |
-| Ortamın dili | Telefonun ve IDE'nin dili İngilizce; Claude'a günde bir mesajı İngilizce yazmak, düzeltmesini istemek | Orta |
-| Hata korkusu yok | Önce yapay zekâyla, kimse dinlemezken konuşmak | Orta |
-| Merak | Sevdiğin konuda (beyin, yazılım) öğreniciye uygun içerik | Orta |
-| Her gün kendiliğinden | Sabit bir tetikleyici: "Kahvemi koyunca 10 dakika." | Güçlü (alışkanlık kurma) |
+| Binlerce saat ses | Bildiğin bir diziyi İngilizce ses ve İngilizce altyazıyla yeniden izlemek | Orta |
+| Anlam durumdan gelir | Türkçe geri çekilir: çeviri → durum → İngilizce söz | Orta |
+| Günlük rutinler | Kendi rutinini kısa İngilizce cümlelerle sesli anlatmak | Zayıf–orta |
+| Ortamın dili | Telefon ve IDE İngilizce; Claude'a günde bir mesajı İngilizce yazmak | Zayıf–orta |
+| Hata korkusu yok | Önce yapay zekâyla prova, sonra gerçek insan | Orta |
+| Her gün kendiliğinden | Sabit bir tetikleyici | Orta |
 
 ## Plan
 
-- **Her gün (~30 dk):** 10 dk araç (sesli), 15 dk anlaşılır dinleme, 5 dk günü 3–5 cümleyle anlatıp düzelttirme.
-- **Her hafta:** 20 dk gerçek konuşma; aynı küçük hikâyeyi 3 kez, her seferinde daha kısa sürede anlatmak.
-- **Her ay:** Seviye ölçümü tekrarlanır (dinleme, cevap süresi, oturmuş kalıp sayısı).
-- **Kural:** Atlanan gün telafi edilmez, ertesi gün normal devam edilir.
-- **Beklenti:** Bir seviye ≈ 180–200 saat; günde 30 dk ile 9–12 ayda A2'den B1'e.
+**Bir oturum (~30 dk, mümkünse akşam):**
+1. Isınma (1 dk): Sahneyi gözünde canlandır.
+2. Hatırlama (10 dk): Vadesi gelenler karışık; bugünkü bölümden 3–5 yeni kart, her biri oturumda 2–3 kez doğru.
+3. Görev (10 dk): Bugünkü sahne metin gizli, amaçlı, 2–3 tur, her turda ayrıntı değişir.
+4. Dinleme (8 dk): Seviyene uygun kayıt ya da İngilizce altyazılı video; haftada birkaç gün bunun yerine ses ayırt etme.
+5. Kapanış (1 dk): Günden 1–2 kendi cümlen.
+
+**Her hafta:** 15–20 dk gerçek insanla konuşma (önce yapay zekâyla prova); bir kez kısa bir hikâyeyi kısalan sürede ve her seferinde biraz değiştirerek anlatmak.
+
+**Her ay:** Seviye ölçümü + hiç görmediğin bir varyant sahne (metin yok, süre ölçülür).
+
+**Kural:** Atlanan gün telafi edilmez.
+
+**Beklenti:** A2'den B1'e yaklaşık 1 yıl (≈ 180 saat). Tek başına çalışılan saat daha az sayılabilir; kabaca bir ölçek.
 
 ## Araç yol haritası
 
-1. ✓ Seviye ölçümü: dinleme, cevap verme, cümle kurma; cevap süresiyle. Aylık tekrar, geçmiş ölçümler tablosu. Sonuca göre zayıf beceri öne alınır, konuşma hızı ayarlanır, yeni kartlar önce denenir.
-2. ✓ Her alıştırma sesli cevapla biter (mikrofon yoksa önce sesli söyle, sonra yaz; yazılan kontrol edilir). Şık seçmek yalnızca ilk yoklamada. Sana söylenen cümleler: önce anlamını seç, sonra duyduğunu aynen tekrar et, en sonda kendi cevabını ver.
-3. Kalıp çeşitlemeleri.
-4. ✓ Karşı tarafın sözleri her seferinde başka bir sesle (farklı aksan) çalar; senin cümlelerin hep aynı örnek sesle.
-5. Günün cümleleri: kendi cümlelerin, düzeltilmiş hâliyle kart olur.
-6. Her ilkenin yanında "Beyninde ne oluyor?" ve kursun ilgili seviyesine bağlantı.
+Yapılanlar:
+- ✓ Seviye ölçümü (dinleme, cevap verme, cümle kurma; cevap süresi). Aylık tekrar.
+- ✓ Her alıştırma sesli ya da yazılı cevapla biter; şık yalnız ilk yoklamada.
+- ✓ Karşı taraf farklı seslerle konuşur.
+- ✓ Türkçe ipucu adım adım geri çekilir.
 
-Eşikler (ör. kaç saniyede gelen cevap "oturmuş" sayılır) sabit bir sayıya göre değil, kişinin ilk ölçümüne göre ayarlanır.
+Sıradakiler (beklenen kazanca göre):
+1. **Yolculuk:** Sahneler tek bir hikâyede zincirlenir; rol yapma sabit diyalogdan amaçlı, değişen, ortadan başlayabilen göreve döner.
+2. **Ölçüte kadar öğrenme:** Yeni kart ilk oturumda 2–3 doğruya getirilir, araya daha çok kart girer.
+3. **Haftalık gerçek konuşma:** Hatırlatma ve kısa kayıt (ne konuşuldu, nerede takıldın).
+4. **Ses ayırt etme alıştırması**, dinleme önerisinin %95 kapsamaya göre seçilmesi.
+5. **Önce ipucu, sonra model:** Hatada ilk kelime ya da eksik yer gösterilir; Claude komutu da önce ipucu verir. Konuşma tanımanın yanlış reddine karşı "doğru söyledim".
+6. **Hatalar karta dönüşür:** Kendi cümlelerin ve rol yaparken takıldığın yerler.
+7. **Karışan kalıplar:** Can I / Could you / I'd like / Would you mind önce birlikte, sonra karışık.
+8. **Yankıdan sonra bellekten söyleme** (sana söylenen kartlarda).
+9. **Doğruluk oturunca süre sınırı.**
+10. **Hatada kartı tamamen sıfırlamamak**, aralığı kısaltmak (test edilmiş değil, mühendislik çıkarımı).
+
+Eşikler sabit bir sayıya göre değil, kişinin kendi ölçümlerine göre ayarlanır. Kanıtın cevaplayamadığı sorular (ör. hikâye önce mi, kart önce mi) kişinin kendi verisiyle ölçülür; bkz. KANIT.md, "Belirsizlikler".
