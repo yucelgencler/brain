@@ -48,7 +48,11 @@
   // Sana söylenen kart oturunca: Türkçe anlam yerine doğru İngilizce cevabı seç.
   function exercise(card, st) {
     if (!st || !st.met) return 'meet';
-    if (card.who === 'them') return st.box >= 2 && card.reply ? 'reply' : 'hear';
+    // Sana söylenen: ilk yoklamada anlamı seç; sonra duyduğunu aynen tekrar et ya da kendi cevabını ver.
+    if (card.who === 'them') {
+      if (st.box === 0) return 'hear';
+      return st.box >= 2 && card.reply ? 'reply' : 'echo';
+    }
     return st.box === 0 ? 'build' : 'say';
   }
 

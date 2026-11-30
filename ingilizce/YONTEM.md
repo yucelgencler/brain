@@ -46,9 +46,9 @@ Deneme yanılma yok. Her özellik, kanıtı sağlam bir öğrenme ilkesine dayan
 ## Araç yol haritası
 
 1. ✓ Seviye ölçümü: dinleme, cevap verme, cümle kurma; cevap süresiyle. Aylık tekrar, geçmiş ölçümler tablosu. Sonuca göre zayıf beceri öne alınır, konuşma hızı ayarlanır, yeni kartlar önce denenir.
-2. Her alıştırma sesli cevapla biter; şıklar yalnızca ilk karşılaşmada.
+2. ✓ Her alıştırma sesli cevapla biter (mikrofon yoksa önce sesli söyle, sonra yaz; yazılan kontrol edilir). Şık seçmek yalnızca ilk yoklamada. Sana söylenen cümleler: önce anlamını seç, sonra duyduğunu aynen tekrar et, en sonda kendi cevabını ver.
 3. Kalıp çeşitlemeleri.
-4. Farklı sesler ve hızlar.
+4. ✓ Karşı tarafın sözleri her seferinde başka bir sesle (farklı aksan) çalar; senin cümlelerin hep aynı örnek sesle.
 5. Günün cümleleri: kendi cümlelerin, düzeltilmiş hâliyle kart olur.
 6. Her ilkenin yanında "Beyninde ne oluyor?" ve kursun ilgili seviyesine bağlantı.
 

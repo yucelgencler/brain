@@ -50,6 +50,7 @@ test('aralıklı tekrar: doğru bildikçe aralık uzar, yanlışta başa döner'
   assert.strictEqual(R.exercise({ who: 'me' }, undefined), 'meet');
   assert.strictEqual(R.exercise({ who: 'me' }, st), 'build');
   assert.strictEqual(R.exercise({ who: 'them' }, st), 'hear');
+  assert.strictEqual(R.exercise({ who: 'them' }, { met: true, box: 1 }), 'echo');
   st = R.grade(st, true, t);
   assert.deepStrictEqual([st.box, st.due], [1, 101]);
   assert.strictEqual(R.exercise({ who: 'me' }, st), 'say');
@@ -168,10 +169,11 @@ test('Türkçe ipucu adım adım geri çekilir: çeviri → durum → karşı ta
 
 test('sana söylenen kart oturunca İngilizce cevap seçilir; öteki doğru cevaplar çeldirici olmaz', () => {
   const q = cards.find(x => x.en === "What's the purpose of your visit?");
-  assert.strictEqual(R.exercise(q, { met: true, box: 1 }), 'hear');
+  assert.strictEqual(R.exercise(q, { met: true, box: 0 }), 'hear');
+  assert.strictEqual(R.exercise(q, { met: true, box: 1 }), 'echo');
   assert.strictEqual(R.exercise(q, { met: true, box: 2 }), 'reply');
   const noReply = cards.find(x => x.en === "It's on your right.");
-  assert.strictEqual(R.exercise(noReply, { met: true, box: 4 }), 'hear');
+  assert.strictEqual(R.exercise(noReply, { met: true, box: 4 }), 'echo');
   const pool = cards.filter(x => x.who === 'me');
   const rnd = R.rng(11);
   for (const c of cards.filter(x => x.reply)) {
