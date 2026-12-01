@@ -968,3 +968,63 @@ a.story-box:hover {
   padding: 0.3em 0.8em;
   font-size: 0.9rem;
 }
+
+/* Bugün planı */
+.plan h2 {
+  margin: 0 0 0.6rem;
+  color: var(--ink);
+  font-size: 1.2rem;
+}
+.plan-steps {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.step {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.step.next {
+  border: 2px solid var(--accent);
+}
+.step.is-done {
+  opacity: 0.6;
+}
+.step-n {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+.step.next .step-n {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.step.is-done .step-n {
+  background: transparent;
+  color: var(--ok);
+}
+.step-txt {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  margin: 1.4rem 0 0;
+  font-size: 0.9rem;
+}

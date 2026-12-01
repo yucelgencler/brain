@@ -66,6 +66,7 @@ Hikâye tek başına kalıcılık sağlamaz, kart da tek başına gerçek konuş
 ## Araç yol haritası
 
 Yapılanlar:
+- ✓ **Sade yapı:** Ana sayfa yalnız "Bugün" planı: tekrar → Yolculuk → dinleme → Kalıp avı; sıradaki adım parlar. Sabit diyaloglu rol yapma ve sahne bazında çalışma kaldırıldı (yerini Yolculuk aldı); sahneler "Bütün kalıplar" sayfasında göz atmak için duruyor. Claude ile canlı prova Yolculuk bölüm sonunda.
 - ✓ Seviye ölçümü (dinleme, cevap verme, cümle kurma; cevap süresi). Aylık tekrar.
 - ✓ Her alıştırma sesli ya da yazılı cevapla biter; şık yalnız ilk yoklamada.
 - ✓ Karşı taraf farklı seslerle konuşur.

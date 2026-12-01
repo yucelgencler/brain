@@ -31,7 +31,8 @@
       streak: r.streak || { last: -1, n: 0 },
       tests: r.tests || [],
       story: r.story || {},
-      hunt: r.hunt || []
+      hunt: r.hunt || [],
+      listened: r.listened || {}
     };
   }
   function load() {
@@ -226,21 +227,22 @@
       : '';
   }
 
-  function claudePrompt(sc) {
+  function claudePrompt(ep) {
+    const sc = sceneOf(ep.scene);
     return [
       `Let's do a role-play in English. Scene: ${sc.en}.`,
-      `You are ${sc.role}. I am a Turkish traveller learning English (around A2 level).`,
+      `You are ${sc.role}. I am a Turkish traveller on a business trip to a trade fair, learning English (around A2 level).`,
+      "Change the details from what I might expect (numbers, small problems), so I can't just repeat memorized lines.",
       'Rules:',
       '- Use short, simple, natural sentences. One question at a time.',
-      '- After each of my replies, if I made a mistake, first write the corrected sentence on one line starting with ✔, then continue the role-play.',
+      '- If I make a mistake, do not give the correct sentence at once: first give a short hint in Turkish and let me try again. If I still get it wrong, then show the correct sentence on one line starting with ✔. Then continue.',
       '- If I write in Turkish, tell me how to say it in English, then continue.',
       '- After about 10 turns, give me 3 useful phrases from our talk.',
       'Start now with your first line.'
     ].join('\n');
   }
-  async function copyPrompt(key) {
-    const sc = sceneOf(key);
-    const text = claudePrompt(sc);
+  async function copyPrompt(i) {
+    const text = claudePrompt(window.YI_STORY.EPISODES[+i]);
     try {
       await navigator.clipboard.writeText(text);
       toast('Kopyalandı. Claude’da yeni sohbete yapıştır.');
@@ -259,22 +261,21 @@
     const [a, b] = location.hash.replace(/^#/, '').split('/');
     if (a === 's' && b) return { name: 'scene', key: b };
     if (a === 'tur') return { name: 'session', key: b || '' };
-    if (a === 'rol' && b) return { name: 'role', key: b };
     if (a === 'ayar') return { name: 'settings' };
     if (a === 'olcum') return { name: 'test' };
     if (a === 'seviye') return { name: 'level' };
     if (a === 'yol') return b != null && b !== '' ? { name: 'episode', i: +b } : { name: 'story' };
     if (a === 'av') return { name: 'hunt' };
+    if (a === 'liste') return { name: 'list' };
     if (a === 'yerlestir' && b != null) return { name: 'session', key: 'yol:' + b };
     return { name: 'home' };
   }
   let Q = null; // seviye ölçümü
   let Y = null; // Yolculuk bölümü
   let T = null, // tur
-    E = null, // o anki alıştırma
-    P = null; // rol yapma
+    E = null; // o anki alıştırma
   window.addEventListener('hashchange', () => {
-    T = E = P = Q = Y = null;
+    T = E = Q = Y = null;
     if (route().name !== 'hunt') H = null;
     MIC.stop();
     if (TTS.ok) speechSynthesis.cancel();
@@ -287,46 +288,140 @@
     document.body.dataset.view = r.name;
     if (r.name === 'scene' && sceneOf(r.key)) return renderScene(sceneOf(r.key));
     if (r.name === 'session') return renderSession(r.key);
-    if (r.name === 'role' && sceneOf(r.key)) return renderRole(sceneOf(r.key));
     if (r.name === 'settings') return renderSettings();
     if (r.name === 'test') return renderTest();
     if (r.name === 'level') return renderLevel();
     if (r.name === 'story') return renderStoryList();
     if (r.name === 'hunt') return renderHunt();
+    if (r.name === 'list') return renderList();
     if (r.name === 'episode') return renderEpisode(r.i);
     return renderHome();
   }
 
   // ---------------- ana sayfa
+  // ---------------- ana sayfa: bugünkü plan (YONTEM.md'deki oturum sırası)
+  const LISTEN_TIPS = [
+    'Öğreniciler için çok yavaş, kısa kayıtlar; metnini okuyarak dinle.',
+    'Öğreniciler için kısa bölümler (ör. BBC Learning English “6 Minute English”): önce metniyle, sonra metinsiz.',
+    '“6 Minute English” metinsiz; ya da bildiğin bir diziyi İngilizce ses ve İngilizce altyazıyla.',
+    'Normal hızda podcast ve diziler; İngilizce altyazıyla ya da altyazısız.'
+  ];
+  const listenTip = () => {
+    const L = lastTest();
+    return LISTEN_TIPS[Math.max(0, L ? L.listen : 1)];
+  };
+
   function renderHome() {
     const t = today();
-    const cards = allCards();
     const p = R.plan(tourCards(), S.cards, t, newLeft(t));
-    const c = R.counts(cards, S.cards, t);
     const n = p.review.length + p.fresh.length;
     const mins = Math.max(1, Math.round(p.review.length * 0.4 + p.fresh.length * 1.1));
     const st = S.streak.last >= t - 1 && S.streak.n > 0 ? S.streak.n : 0;
     const lt = lastTest();
-    const levelBox = lt
-      ? `<a class="card level-strip" href="#seviye" aria-label="Seviyen, ayrıntılar">
+    const sg = storySuggest();
+    const huntToday = S.hunt.filter(x => x.day === t).length,
+      huntWait = pending().length;
+    const steps = [];
+    if (!lt)
+      steps.push({
+        title: 'Seviye ölçümü',
+        meta: '10 dakika · bildiğini atlar, zayıf beceriye odaklanır',
+        href: '#olcum',
+        btn: 'Ölç',
+        done: false
+      });
+    steps.push(
+      n
+        ? {
+            title: 'Tekrar',
+            meta: `${p.review.length ? `${p.review.length} kart` : ''}${p.review.length && p.fresh.length ? ' + ' : ''}${p.fresh.length ? `${p.fresh.length} yeni` : ''} · ≈ ${mins} dk · sesli`,
+            href: '#tur',
+            btn: 'Başla',
+            done: false
+          }
+        : { title: 'Tekrar', meta: 'Şimdilik tekrar edilecek kart yok', done: true }
+    );
+    steps.push(
+      sg
+        ? {
+            title: `Yolculuk · ${sg.i + 1}. bölüm`,
+            meta: `${ST.EPISODES[sg.i].title} · ${sg.kind === 'new' ? 'yeni kalıplar burada gelir' : 'bu sefer farklı'}`,
+            href: `#yol/${sg.i}`,
+            btn: 'Oyna',
+            done: false
+          }
+        : { title: 'Yolculuk', meta: 'Bugünkü görev tamam', href: '#yol', done: true }
+    );
+    steps.push({
+      title: 'Dinleme · ≈ 8 dk',
+      meta: 'Seviyene uygun bir kayıt ya da İngilizce altyazılı video; öneri Seviyen sayfasında',
+      act: 'listen',
+      btn: 'Dinledim',
+      done: !!S.listened[t]
+    });
+    steps.push({
+      title: 'Kalıp avı',
+      meta: `Gün içinde gördüğün şeylerle 2–3 cümle, akşam kontrol${huntToday ? ` · bugün ${huntToday}` : ''}${huntWait ? ` · ${huntWait} kontrol bekliyor` : ''}`,
+      href: '#av',
+      btn: huntWait ? 'Kontrol et' : 'Aç',
+      done: huntToday >= 2 && !huntWait
+    });
+    const next = steps.findIndex(s => !s.done);
+    const stepHtml = (
+      s,
+      i
+    ) => `<li class="step ${s.done ? 'is-done' : ''} ${i === next ? 'next' : ''}">
+        <span class="step-n" aria-hidden="true">${s.done ? '✓' : i + 1}</span>
+        <span class="step-txt"><b>${esc(s.title)}</b><span class="muted small">${esc(s.meta)}</span></span>
+        ${
+          s.done && !s.href
+            ? ''
+            : s.act
+              ? s.done
+                ? ''
+                : `<button class="btn ${i === next ? 'primary glow' : ''}" data-step="${s.act}">${s.btn}</button>`
+              : `<a class="btn ${i === next ? 'primary glow' : s.done ? 'ghost' : ''}" href="${s.href}">${s.done ? 'Aç' : s.btn}</a>`
+        }
+      </li>`;
+    $app.innerHTML = `
+      <header class="top"><h1>Yolda İngilizce</h1><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
+      ${
+        lt
+          ? `<a class="card level-strip" href="#seviye" aria-label="Seviyen, ayrıntılar">
           ${['listen', 'respond', 'build'].map(k => `<span><span class="muted small">${SKILL[k]}</span> <b>${O.LABELS[lt[k] + 1]}</b></span>`).join('')}
           ${O.retestDue(S.tests, t) ? '<span class="due">Yeniden ölçme zamanı →</span>' : ''}
         </a>`
-      : `<section class="card test-cta">
-          <p><b>Önce seviyeni ölçelim</b> · 10 dakika</p>
-          <p class="muted small">Bildiğini atlar, zayıf olan beceriye odaklanır.</p>
-          <a class="btn primary glow" href="#olcum">Ölçüme başla</a>
-        </section>`;
-    const todayBox = n
-      ? `<p class="today-num"><b>${p.review.length}</b> tekrar · <b>${p.fresh.length}</b> yeni</p>
-         <p class="muted">≈ ${mins} dakika${st ? ` · 🔥 ${st} gün üst üste` : ''}</p>
-         <a class="btn big ${lt ? 'primary glow' : ''}" href="#tur">${c.met ? 'Bugünkü turu başlat' : 'İlk turu başlat'}</a>`
-      : storySuggest() && lt
-        ? `<p class="today-num">Tekrar edilecek kart yok</p>
-         <p class="muted">Yeni kalıplar Yolculuk’ta, bir görevin içinde gelir.</p>`
-        : `<p class="today-num">Bugünlük bitti 🎉</p>
-         <p class="muted">${st ? `🔥 ${st} gün üst üste · ` : ''}Yarın ${c.tomorrow} tekrar seni bekliyor.</p>
-         <button class="btn" id="moreNew">Biraz daha yeni cümle</button>`;
+          : ''
+      }
+      <section class="card plan">
+        <h2>Bugün</h2>
+        <ol class="plan-steps">${steps.map(stepHtml).join('')}</ol>
+        ${st ? `<p class="muted small center">🔥 ${st} gün üst üste</p>` : ''}
+      </section>
+      <details class="how card">
+        <summary>Nasıl çalışır?</summary>
+        <ul>
+          <li><b>Yeni kalıplar bir görevin içinde gelir.</b> Yolculuk’ta, amacı olan bir sahnede, doğru örnekle tanışırsın.</li>
+          <li><b>Kalıcılığı aralıklı, sesli hatırlama sağlar.</b> Cevabı görmeden söylemeye çalışırsın; bildiğin kart 1, 3, 7, 14… gün sonra döner.</li>
+          <li><b>Sahneye her seferinde başka hâliyle dönersin.</b> Başka söz, başka sayı, bir aksilik: kalıp tek bir senaryoya bağlanmaz.</li>
+          <li><b>Kendi cümlelerini kurarsın.</b> Kalıp avında gördüğün şeylerle; hatalar akşam düzeltilir, doğrusu kart olur.</li>
+          <li><b>Her gün az, mümkünse akşam.</b> Uyku öğrendiğini pekiştirir; atlanan gün telafi edilmez.</li>
+        </ul>
+        <p class="muted small">Kanıtlar ve kaynaklar: <a href="https://github.com/yucelgencler/brain/blob/main/ingilizce/KANIT.md" target="_blank" rel="noopener">KANIT.md</a> · Beynin nasıl öğrendiğini kendin dene: <a href="../">Nörondan Beyne</a></p>
+      </details>
+      <nav class="foot" aria-label="Diğer sayfalar"><a href="#liste">Bütün kalıplar</a><a href="#yol">Yolculuk bölümleri</a>${lt ? '<a href="#seviye">Seviyen</a>' : ''}</nav>`;
+    const ls = $app.querySelector('[data-step="listen"]');
+    if (ls)
+      ls.onclick = () => {
+        S.listened[t] = true;
+        save();
+        render();
+      };
+  }
+
+  // ---------------- bütün kalıplar (göz atma, kendi cümlelerin)
+  function renderList() {
+    const t = today();
     const tile = s => {
       const k = R.counts(s.cards, S.cards, t);
       const pct = k.total ? Math.round((k.known / k.total) * 100) : 0;
@@ -334,46 +429,21 @@
         <span class="tile-emoji" aria-hidden="true">${s.emoji}</span>
         <span class="tile-title">${esc(s.title)}</span>
         <span class="tile-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>
-        <span class="tile-meta">${k.total ? `${k.known}/${k.total}` : 'ekle'}${k.due ? ` · <b>${k.due} tekrar</b>` : ''}</span>
+        <span class="tile-meta">${k.total ? `${k.known}/${k.total}` : 'ekle'}</span>
       </a>`;
     };
-    const groups = D.GROUPS.map(
-      g =>
-        `<h2>${g.title}</h2><div class="grid">${scenes()
-          .filter(s => s.group === g.key)
-          .map(tile)
-          .join('')}</div>`
-    ).join('');
     $app.innerHTML = `
-      <header class="top"><h1>Yolda İngilizce</h1><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
-      ${levelBox}
-      <section class="card today">${todayBox}</section>
-      ${storyBox(!!lt && !n)}
-      ${huntBox()}
-      ${groups}
-      <h2>Senin</h2><div class="grid">${tile(mineScene())}</div>
-      <details class="how card">
-        <summary>Nasıl çalışır?</summary>
-        <ul>
-          <li><b>Tek kelime değil, kalıp.</b> “Can I have…?” gibi hazır cümleler konuşurken düşünme yükünü alır.</li>
-          <li><b>Önce sen hatırla.</b> Cevabı görmeden söylemeye çalışmak bağı en çok güçlendiren şey.</li>
-          <li><b>Türkçe zamanla geri çekilir.</b> Önce çeviri, kart oturunca yalnız durum, en sonda karşındakinin İngilizce sözü. Amaç kafanda çevirmeden cevap vermek.</li>
-          <li><b>Unutmak üzereyken tekrar.</b> Bildiğin kart 1, 3, 7, 14… gün sonra döner; bilemediğin hemen döner.</li>
-          <li><b>Dinleyip anlamak ayrı bir beceri.</b> Seyahatte zor olan çoğu zaman sana sorulanı anlamak; “sana söylenir” kartları bunun için.</li>
-          <li><b>Her gün az.</b> Günde 10 dakika, haftada bir 2 saatten iyi; uyku öğrendiğini pekiştirir.</li>
-        </ul>
-        <p class="muted">Beynin bunu nasıl yaptığını kendin dene: <a href="../">Nörondan Beyne</a></p>
-      </details>`;
-    const more = document.getElementById('moreNew');
-    if (more)
-      more.onclick = () => {
-        S.intro = {
-          day: t,
-          n: Math.max(0, (S.intro.day === t ? S.intro.n : 0) - S.settings.newPerDay)
-        };
-        save();
-        render();
-      };
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
+      <h1>Bütün kalıplar</h1>
+      <p class="muted">Sahnelere göre bütün cümleler. Yeni kalıplar Yolculuk’ta gelir; burada göz atabilir, dinleyebilir, kendi cümleni ekleyebilirsin.</p>
+      ${D.GROUPS.map(
+        g =>
+          `<h2>${g.title}</h2><div class="grid">${scenes()
+            .filter(s => s.group === g.key)
+            .map(tile)
+            .join('')}</div>`
+      ).join('')}
+      <h2>Senin</h2><div class="grid">${tile(mineScene())}</div>`;
   }
 
   // ---------------- sahne sayfası
@@ -395,8 +465,6 @@
     };
     const me = sc.cards.filter(c => c.who === 'me'),
       them = sc.cards.filter(c => c.who === 'them');
-    const k = R.counts(sc.cards, S.cards, t);
-    const hasWork = sc.cards.some(c => !S.cards[c.id] || !S.cards[c.id].met) || k.due;
     const addForm =
       sc.key === 'mine'
         ? `<form class="card add" id="addForm">
@@ -407,23 +475,13 @@
           </form>`
         : '';
     $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Geri</a><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
+      <header class="top"><a class="btn ghost" href="#liste">← Bütün kalıplar</a></header>
       <h1 class="scene-h"><span aria-hidden="true">${sc.emoji}</span> ${esc(sc.title)}</h1>
-      <div class="actions">
-        ${sc.cards.length ? `<a class="btn primary ${hasWork ? 'glow' : ''}" href="#tur/${sc.key}">${hasWork ? 'Bu sahneyi çalış' : 'Serbest tekrar'}</a>` : ''}
-        ${sc.dialog.length ? `<a class="btn ${hasWork ? '' : 'glow'}" href="#rol/${sc.key}">🎭 Rol yap</a>` : ''}
-      </div>
       ${addForm}
       ${sc.cards.length ? '<p class="muted small">Anlamını önce kendin tahmin et; Türkçesi için cümleye dokun.</p>' : ''}
       ${me.length ? `<h2>Sen söylersin</h2><ul class="list">${me.map(row).join('')}</ul>` : ''}
       ${them.length ? `<h2>Sana söylenir</h2><ul class="list">${them.map(row).join('')}</ul>` : ''}
-      ${!sc.cards.length ? '<p class="muted">Henüz cümle yok. Fuarda kendini ve işini anlatacağın 3–5 cümleyle başla.</p>' : ''}
-      <section class="card ai">
-        <p><b>Canlı pratik</b> · Claude bu sahnede karşı tarafı oynasın, hatanı düzeltsin.</p>
-        <button class="btn" data-copy="${sc.key}">Komutu kopyala</button>
-        <a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude’u aç ↗</a>
-        <div id="promptBox" hidden><textarea rows="7" readonly></textarea></div>
-      </section>`;
+      ${!sc.cards.length ? '<p class="muted">Henüz cümle yok. Fuarda kendini ve işini anlatacağın 3–5 cümleyle başla; Kalıp avında düzelttiğin cümleler de buraya gelir.</p>' : ''}`;
     const f = document.getElementById('addForm');
     if (f)
       f.onsubmit = e => {
@@ -441,25 +499,13 @@
   // ---------------- tur
   function startSession(key) {
     const t = today();
-    let free = false,
-      ids;
+    const free = false;
+    let ids;
     if (key && key.startsWith('yol:')) {
       const i = +key.slice(4);
       ids = epCards(i)
         .filter(c => S.cards[c.id] && S.cards[c.id].met && S.cards[c.id].due <= t)
         .map(c => c.id);
-    } else if (key) {
-      const sc = sceneOf(key);
-      if (!sc) return null;
-      const p = R.plan(sc.cards, S.cards, t, S.settings.newPerDay);
-      ids = p.review.concat(p.fresh);
-      if (!ids.length) {
-        free = true;
-        ids = R.shuffle(
-          sc.cards.map(c => c.id),
-          rnd
-        ).slice(0, 12);
-      }
     } else {
       const adv = curAdvice();
       const p = R.plan(tourCards(), S.cards, t, newLeft(t), 40, adv ? adv.prefer : '');
@@ -564,7 +610,7 @@
     if (E.wantV && !E.v) E.v = TTS.other();
     const pct = Math.round((T.pos / T.queue.length) * 100);
     const head = `<header class="top sess-top">
-        <a class="btn ghost" href="${T.key ? (T.key.startsWith('yol:') ? '#yol' : '#s/' + T.key) : '#'}" aria-label="Turu bırak">✕</a>
+        <a class="btn ghost" href="#" aria-label="Turu bırak">✕</a>
         <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
         <span class="muted small">${T.pos + 1}/${T.queue.length}</span>
       </header>`;
@@ -893,153 +939,15 @@
     const ok = ids.filter(id => T.first[id]).length;
     const t = today();
     const c = R.counts(allCards(), S.cards, t);
-    const sc = T.key ? sceneOf(T.key) : null;
     const st = S.streak.n;
     $app.innerHTML = `
       <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <section class="card done">
         <p class="big">${T.queue.length ? 'Tur bitti 🎉' : 'Şimdilik çalışılacak kart yok'}</p>
         ${ids.length ? `<p><b>${ok}/${ids.length}</b> kartı ilk denemede bildin.</p>` : ''}
-        ${T.free ? '<p class="muted">Serbest tekrardı; takvim değişmedi.</p>' : `<p class="muted">${st > 1 ? `🔥 ${st} gün üst üste · ` : ''}Yarın ${c.tomorrow} tekrar.</p>`}
-        <div class="actions center">
-          ${sc && sc.dialog.length ? `<a class="btn primary glow" href="#rol/${sc.key}">🎭 Şimdi rol yap</a>` : ''}
-          <a class="btn ${sc ? '' : 'primary glow'}" href="${sc ? '#s/' + sc.key : '#'}">${sc ? 'Sahneye dön' : 'Ana sayfa'}</a>
-        </div>
+        <p class="muted">${st > 1 ? `🔥 ${st} gün üst üste · ` : ''}Yarın ${c.tomorrow} tekrar.</p>
+        <div class="actions center"><a class="btn primary glow" href="#">Ana sayfa</a></div>
       </section>`;
-  }
-
-  // ---------------- rol yap
-  function renderRole(sc) {
-    if (!P || P.key !== sc.key)
-      P = {
-        v: '',
-        key: sc.key,
-        i: 0,
-        hide: true,
-        show: {},
-        tr: {},
-        heard: null,
-        msg: '',
-        said: {},
-        done: false,
-        played: -1
-      };
-    if (!P.v) P.v = TTS.other();
-    const L = sc.dialog;
-    const bubble = (l, i) => {
-      const cur = i === P.i && !P.done;
-      if (l.who === 'them') {
-        const hidden = P.hide && !P.show[i] && cur;
-        return `<div class="bub them ${cur ? 'cur' : ''}">
-          <div class="bub-row">${play(l.en, 'Dinle', P.v)}${cur ? playSlow(l.en, P.v) : ''}
-            <span class="en ${hidden ? 'blur' : ''}" ${hidden ? `data-reveal="${i}" role="button" tabindex="0" aria-label="Metni göster"` : ''}>${esc(l.en)}</span></div>
-          ${P.tr[i] ? `<span class="tr">${esc(l.tr)}</span>` : cur ? `<button class="linkbtn" data-trs="${i}">Türkçesi</button>` : ''}
-        </div>`;
-      }
-      const said = P.said[i] || !cur;
-      return `<div class="bub me ${cur ? 'cur' : ''}">
-        <span class="tr">${esc(l.tr)}</span>
-        ${said ? `<div class="bub-row">${play(l.en)}<span class="en">${esc(l.en)}</span></div>` : ''}
-        ${cur && P.heard && !said ? `<p class="diff">${diffHtml(P.heard)}</p>` : ''}
-      </div>`;
-    };
-    const shown = L.slice(0, P.done ? L.length : P.i + 1);
-    const cur = L[P.i];
-    let controls;
-    if (P.done)
-      controls = `<p class="big center">Sahne bitti 🎉</p>
-        <div class="actions center">
-          <button class="btn primary glow" data-r="again">Baştan${P.hide ? '' : ' (metin gizli)'}</button>
-          <button class="btn" data-copy="${sc.key}">Claude ile devam et (kopyala)</button>
-          <a class="btn ghost" href="#s/${sc.key}">Sahneye dön</a>
-        </div>`;
-    else if (cur.who === 'them')
-      controls = `<button class="btn big primary glow next" data-r="next">Devam</button>`;
-    else if (!P.said[P.i])
-      controls = `<p class="muted small center">Sıra sende: İngilizce söyle.</p>
-        ${P.msg ? `<p class="msg center">${esc(P.msg)}</p>` : ''}
-        <div class="actions center">
-          ${micOn() ? `<button class="btn primary glow ${MIC.busy ? 'listening' : ''}" data-r="mic">${MIC.busy ? '🎙 Dinliyorum…' : P.heard ? '🎤 Bir daha' : '🎤 Söyle'}</button>` : ''}
-          <button class="btn ${micOn() ? 'ghost' : 'primary glow'}" data-r="reveal">${micOn() ? 'Göster' : 'Söyledim, göster'}</button>
-        </div>`;
-    else controls = `<button class="btn big primary glow next" data-r="next">Devam</button>`;
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#s/${sc.key}">← ${esc(sc.title)}</a>
-        <label class="switch"><input type="checkbox" id="hideTxt" ${P.hide ? 'checked' : ''}/> Metni gizle</label></header>
-      <h1 class="scene-h">🎭 ${esc(sc.title)}</h1>
-      <div class="chat">${shown.map(bubble).join('')}</div>
-      <div class="role-ctl">${controls}</div>
-      <div id="promptBox" hidden><textarea rows="7" readonly></textarea></div>`;
-    if (!P.done && cur.who === 'them' && P.played !== P.i) {
-      P.played = P.i;
-      setTimeout(() => TTS.say(cur.en, false, null, P.v), 250);
-    }
-    const last = $app.querySelector('.bub.cur') || $app.querySelector('.role-ctl');
-    if (last)
-      last.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' });
-    document.getElementById('hideTxt').onchange = e => {
-      P.hide = e.target.checked;
-      render();
-    };
-    $app.querySelectorAll('[data-reveal]').forEach(el => {
-      const f = () => {
-        P.show[+el.dataset.reveal] = true;
-        render();
-      };
-      el.onclick = f;
-      el.onkeydown = e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          f();
-        }
-      };
-    });
-    $app.querySelectorAll('[data-trs]').forEach(
-      b =>
-        (b.onclick = () => {
-          P.tr[+b.dataset.trs] = true;
-          render();
-        })
-    );
-    const r = a => $app.querySelector(`[data-r="${a}"]`);
-    const advance = () => {
-      P.heard = null;
-      P.msg = '';
-      if (P.i >= L.length - 1) P.done = true;
-      else P.i++;
-      render();
-    };
-    if (r('next')) r('next').onclick = advance;
-    if (r('again'))
-      r('again').onclick = () => {
-        P = null;
-        render();
-      };
-    if (r('reveal'))
-      r('reveal').onclick = () => {
-        P.said[P.i] = true;
-        TTS.say(cur.en);
-        render();
-      };
-    if (r('mic'))
-      r('mic').onclick = () => {
-        if (MIC.busy) return MIC.stop();
-        P.msg = '';
-        const at = P.i;
-        MIC.listen((err, alts) => {
-          if (!P || P.i !== at) return;
-          if (err) P.msg = MICERR[err] || 'Olmadı, bir daha dene.';
-          else {
-            P.heard = R.best(alts, cur.en);
-            if (P.heard.score >= 0.8) {
-              P.said[P.i] = true;
-              TTS.say(cur.en);
-            }
-          }
-          render();
-        });
-        render();
-      };
   }
 
   // ---------------- önce dene (yeni kart)
@@ -1171,20 +1079,6 @@
     const i = E_.findIndex((_, k) => epState(k).runs === 0);
     return i >= 0 ? { i, kind: 'new' } : null;
   }
-  function storyBox(glow) {
-    const sg = storySuggest();
-    const done = ST.EPISODES.filter((_, i) => epState(i).runs >= 1).length;
-    if (!sg)
-      return `<a class="card story-box" href="#yol"><span><b>Yolculuk</b> · ${done}/${ST.EPISODES.length} bölüm</span><span class="muted small">Bugünkü görev tamam ✓</span></a>`;
-    const ep = ST.EPISODES[sg.i];
-    return `<section class="card story-box">
-        <p class="muted small"><a href="#yol">Yolculuk</a> · Bölüm ${sg.i + 1}/${ST.EPISODES.length}</p>
-        <p class="story-title"><b>${esc(ep.title)}</b></p>
-        <p class="muted small">${esc(ep.goal)}</p>
-        <a class="btn ${glow ? 'primary glow' : ''}" href="#yol/${sg.i}">${sg.kind === 'new' ? 'Bölümü oyna' : 'Yeniden oyna · bu sefer farklı'}</a>
-      </section>`;
-  }
-
   function renderStoryList() {
     const sg = storySuggest();
     $app.innerHTML = `
@@ -1464,6 +1358,11 @@
           ${Y.run > 0 && next >= 0 && epUnlocked(next) ? `<a class="btn ${Y.stumbles.length ? '' : 'primary glow'}" href="#yol/${next}">Sonraki bölüm</a>` : ''}
           <a class="btn ghost" href="#">Ana sayfa</a>
         </div>
+      </section>
+      <section class="card ai">
+        <p><b>Canlı prova</b> · Claude bu sahnede karşı tarafı oynasın; beklemediğin şeyler sorsun, hatanda önce ipucu versin.</p>
+        <div class="actions"><button class="btn" data-copy="${i}">Komutu kopyala</button><a class="btn ghost" href="https://claude.ai/new" target="_blank" rel="noopener">Claude’u aç ↗</a></div>
+        <div id="promptBox" hidden><textarea rows="8" readonly></textarea></div>
       </section>`;
   }
 
@@ -1473,13 +1372,6 @@
   const frameHtml = p =>
     `${esc(p.pre)} <span class="blank">___</span>${p.post === '?' || p.post === '.' ? '' : ' '}${esc(p.post)}`;
   const pending = () => S.hunt.filter(x => !x.done);
-
-  function huntBox() {
-    const t = today(),
-      n = S.hunt.filter(x => x.day === t).length,
-      w = pending().length;
-    return `<a class="card story-box hunt-box" href="#av"><span><b>🔎 Kalıp avı</b> <span class="muted small">· gördüğün şeylerle cümle kur</span></span><span class="muted small">${n ? `bugün ${n} cümle` : 'Dene'}${w ? ` · ${w} kontrol bekliyor` : ''}</span></a>`;
-  }
 
   function renderHunt() {
     if (H && H.p) return renderHuntMake(HU.PATTERNS.find(p => p.key === H.p));
@@ -1970,12 +1862,7 @@
         ? 'yeni kartların çoğu sana söylenecek cümlelerden gelecek (dinleme)'
         : 'yeni kartların çoğu senin söyleyeceğin cümlelerden gelecek';
     const rate = { 0.75: 'yavaş', 0.9: 'normal', 1.05: 'doğal hız' }[adv.rate] || 'normal';
-    const lis = [
-      'Öğreniciler için çok yavaş, kısa kayıtlar; metnini okuyarak dinle.',
-      'Öğreniciler için kısa bölümler (ör. BBC Learning English “6 Minute English”): önce metniyle, sonra metinsiz.',
-      '“6 Minute English” metinsiz; bildiğin bir diziyi İngilizce ses ve İngilizce altyazıyla.',
-      'Normal hızda podcast ve diziler; İngilizce altyazıyla ya da altyazısız.'
-    ][Math.max(0, L.listen)];
+    const lis = listenTip();
     const hist =
       S.tests.length >= 2
         ? `<h2>Geçmiş ölçümler</h2>
