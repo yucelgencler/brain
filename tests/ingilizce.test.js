@@ -3,6 +3,7 @@
 const assert = require('assert');
 const R = require('../ingilizce/srs.js');
 const FL = require('../ingilizce/akicilik.js');
+const C = require('../ingilizce/koc.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -48,7 +49,7 @@ test('konular: gerçek hayat durumları, cümleler ve dönüşümler tam', () =>
   );
   const ids = new Set();
   for (const t of FL.TOPICS) {
-    assert.ok(t.emoji && t.title && t.items.length === 12, t.key);
+    assert.ok(t.emoji && t.title && t.items.length >= 12, t.key);
     for (const it of t.items) {
       assert.ok(!ids.has(it.id), 'tekrarlanan cümle ' + it.id);
       ids.add(it.id);
@@ -63,7 +64,7 @@ test('tur: karışık ama eksiksiz; kısa anahtardan aynı cümle geri gelir', (
   for (const t of FL.TOPICS)
     for (let p = 1; p <= 4; p++) {
       const r = FL.round(t, p, R.rng(p), 3);
-      assert.strictEqual(r.length, t.items.length);
+      assert.strictEqual(r.length, Math.min(12, t.items.length));
       assert.strictEqual(new Set(r.map(x => x.id)).size, r.length);
       for (const x of r) assert.deepStrictEqual(FL.itemAt(t, p, x.k), x);
       if (p === 4) assert.ok(r.every(x => x.cmd && x.target !== x.show));
@@ -82,6 +83,129 @@ test('aşama önerisi kişinin kendi ilk turuna göre', () => {
   h.push({ topic: 'want', phase: 2, n: 12, ok: 12, lat: 2800 });
   assert.strictEqual(FL.suggest(h, 'want'), 2, 'ilk tur kendisiyle kıyaslanamaz');
   assert.strictEqual(FL.suggest(h, 'plan'), 1);
+});
+
+test('içerik: her cümlenin seviyesi var, seviyeler dengeli, koç cümleyi kimlikten bulur', () => {
+  const by = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const c of FL.CATALOG) by[c.lvl]++;
+  for (const l of [1, 2, 3, 4]) assert.ok(by[l] >= 20, 'seviye ' + l + ': ' + by[l]);
+  assert.strictEqual(FL.levelOf('Me too.'), 1);
+  assert.strictEqual(FL.levelOf('Can I help you?'), 2);
+  const c = FL.CATALOG[10];
+  for (const p of [1, 2, 3, 4]) {
+    const it = FL.itemFor(c.id, p, 1);
+    assert.strictEqual(it.base, c.id);
+    assert.strictEqual(it.p, p);
+    if (p === 4) assert.ok(it.cmd && it.target !== it.show);
+  }
+  assert.strictEqual(FL.itemFor('yok:boyle', 1), null);
+});
+
+test('koç: doğru cevap basamak çıkarır, takılma indirir; aralık basamakla uzar', () => {
+  const m = C.blank();
+  const id = 'want:i-want-to-go-home';
+  C.update(m, id, 1, { ok: true }, 100);
+  assert.deepStrictEqual([m.items[id].st, m.items[id].due], [1, 101]);
+  assert.strictEqual(C.askPhase(m.items[id].st), 2);
+  C.update(m, id, 2, { ok: true }, 101);
+  assert.strictEqual(m.items[id].st, 2);
+  // mikrofonla, yavaş: Çıkarabiliyor; hızlı: Otomatik
+  C.update(m, id, 3, { ok: true, mic: true, lat: 4000 }, 102);
+  assert.strictEqual(m.items[id].st, 3);
+  C.update(m, id, 3, { ok: true, mic: true, lat: 900 }, 105);
+  assert.deepStrictEqual([m.items[id].st, m.items[id].due], [4, 112]);
+  C.update(m, id, 4, { ok: true }, 112);
+  assert.strictEqual(m.items[id].st, 5);
+  C.update(m, id, 3, { ok: false, missed: ['to', 'home'] }, 126);
+  assert.deepStrictEqual([m.items[id].st, m.items[id].due, m.items[id].miss], [4, 127, 1]);
+  assert.deepStrictEqual(m.errs, { to: 1, home: 1 });
+  // yardım (geri getir) doğru sayılmaz
+  const r = C.update(m, 'x:y', 1, { ok: true, help: true }, 1);
+  assert.deepStrictEqual(r, { before: 0, after: 0 });
+});
+
+test('koç: mikrofonsuz hız yerine ikinci doğru; kişisel hız eşiği', () => {
+  const m = C.blank();
+  C.update(m, 'a', 3, { ok: true, mic: false }, 1);
+  assert.strictEqual(m.items.a.st, 3);
+  C.update(m, 'a', 3, { ok: true, mic: false }, 4);
+  assert.strictEqual(m.items.a.st, 4);
+  assert.strictEqual(C.fastMs(m), 2500, 'az veri varken varsayılan');
+  for (let i = 0; i < 8; i++) C.update(m, 'b' + i, 3, { ok: true, mic: true, lat: 2000 }, 1);
+  assert.strictEqual(C.fastMs(m), 1700);
+});
+
+test('koç: bugünkü antrenman — önce zorlandıkların, sonra tekrar, yeni, zorlama', () => {
+  const m = C.blank();
+  m.level = 1;
+  const cat = FL.CATALOG;
+  const l1 = cat.filter(c => c.lvl === 1);
+  // 2 takılınmış, 2 tekrarı gelmiş, 1 ileri tarihli
+  C.update(m, l1[0].id, 1, { ok: false }, 10);
+  C.update(m, l1[1].id, 1, { ok: false }, 10);
+  C.update(m, l1[2].id, 1, { ok: true }, 9);
+  C.update(m, l1[3].id, 1, { ok: true }, 9);
+  C.update(m, l1[4].id, 3, { ok: true, mic: true, lat: 500 }, 10);
+  const s = C.buildSession(m, cat, 11, 14, R.rng(5));
+  assert.strictEqual(s.length, 14);
+  assert.strictEqual(new Set(s.map(x => x.id)).size, 14);
+  assert.deepStrictEqual(
+    s
+      .slice(0, 2)
+      .map(x => x.id)
+      .sort(),
+    [l1[0].id, l1[1].id].sort(),
+    'zorlandıkların başta'
+  );
+  assert.ok(
+    s.some(x => x.id === l1[2].id) && s.some(x => x.id === l1[3].id),
+    'tekrarı gelenler var'
+  );
+  assert.ok(!s.some(x => x.id === l1[4].id), 'tekrar günü gelmemiş olan yok');
+  const stretch = s.filter(x => cat.find(c => c.id === x.id).lvl === 2);
+  assert.strictEqual(stretch.length, 2, 'bir üst seviyeden iki zorlama');
+  assert.ok(s.every(x => x.p === C.askPhase(m.items[x.id] ? m.items[x.id].st : 0)));
+});
+
+test('koç: seviye testi merdiveni', () => {
+  const ok = { ok: true, fast: true },
+    no = { ok: false, fast: false };
+  let st = C.placeStart();
+  assert.strictEqual(st.lvl, 2);
+  st = C.placeBlock(st, [ok, ok, no]); // 2 geçti → 3
+  assert.strictEqual(st.lvl, 3);
+  st = C.placeBlock(st, [ok, no, no]); // 3 kaldı, 2 geçmişti → sonuç 2
+  assert.deepStrictEqual([st.done, st.result], [true, 2]);
+  st = C.placeBlock(C.placeStart(), [no, no, no]); // 2 kaldı → 1
+  st = C.placeBlock(st, [no, ok, no]); // 1 de kaldı → sonuç 1
+  assert.deepStrictEqual([st.done, st.result], [true, 1]);
+  st = C.placeStart();
+  for (const r of [
+    [ok, ok, ok],
+    [ok, ok, ok],
+    [ok, ok, no]
+  ])
+    st = C.placeBlock(st, r);
+  assert.deepStrictEqual([st.done, st.result], [true, 4]);
+});
+
+test('koç: seviye atlama ve içgörüler', () => {
+  const m = C.blank();
+  m.level = 1;
+  const l1 = FL.CATALOG.filter(c => c.lvl === 1);
+  l1.slice(0, Math.ceil(l1.length * 0.8)).forEach(
+    c => (m.items[c.id] = { st: 4, miss: 0, due: 99, n: 1, ok: 1, lats: [], w: {}, p3ok: 1 })
+  );
+  assert.ok(C.levelStatus(m, FL.CATALOG, 1).pct >= 0.8);
+  assert.strictEqual(C.maybeLevelUp(m, FL.CATALOG), true);
+  assert.strictEqual(m.level, 2);
+  C.update(m, l1[l1.length - 1].id, 1, { ok: false, missed: ['the'] }, 1);
+  for (let i = 0; i < 5; i++) C.update(m, 'z' + i, 3, { ok: i < 2 }, 1);
+  const ins = C.insights(m, FL.CATALOG);
+  assert.strictEqual(ins.auto, Math.ceil(l1.length * 0.8));
+  assert.strictEqual(ins.hard[0], l1[l1.length - 1].id);
+  assert.deepStrictEqual(ins.words[0], { w: 'the', n: 1 });
+  assert.strictEqual(ins.weakPhase.p, 3);
 });
 
 console.log(`\n${passed} test geçti.`);

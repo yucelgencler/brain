@@ -575,3 +575,101 @@ label.switch {
   display: grid;
   gap: 2px;
 }
+
+/* koç */
+.coach-card {
+  margin: 0.6rem 0;
+}
+.coach-card p {
+  margin: 0.2rem 0 0.6rem;
+}
+.coach-h {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 0.4rem;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 6px;
+}
+.seg button {
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.seg button.on {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.lvl-line {
+  display: grid;
+  gap: 4px;
+  margin-top: 0.8rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.steps-list {
+  list-style: none;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.steps-list li {
+  display: grid;
+  grid-template-columns: 7.5em 1fr 2.5em;
+  align-items: center;
+  gap: 10px;
+}
+.steps-list b {
+  text-align: right;
+}
+.coach-notes {
+  margin: 0.4rem 0;
+  padding-left: 1.2em;
+}
+.card.coach-notes {
+  padding-left: 2em;
+}
+.coach-notes li {
+  margin: 0.35rem 0;
+}
+.free {
+  margin: 1.2rem 0 0.4rem;
+}
+.free summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 0.6rem;
+}
+.bar.s0 i {
+  background: var(--ink-2);
+  opacity: 0.35;
+}
+.bar.s1 i,
+.bar.s2 i,
+.bar.s3 i {
+  background: var(--accent);
+}
+.done .coach-notes {
+  text-align: left;
+}

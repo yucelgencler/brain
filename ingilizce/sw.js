@@ -1,6 +1,6 @@
 // Uçakta, internet yokken de açılsın: önce ağ, olmazsa son kayıtlı kopya.
-const CACHE = 'hizli-konusma-v1';
-const FILES = ['./', 'index.html', 'style.css', 'srs.js', 'akicilik.js', 'app.js'];
+const CACHE = 'konusma-kocu-v1';
+const FILES = ['./', 'index.html', 'style.css', 'srs.js', 'akicilik.js', 'koc.js', 'app.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

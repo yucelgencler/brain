@@ -24,6 +24,32 @@
       emoji: '👋',
       title: 'Tanışma',
       lines: [
+        ['How are you?', 'Nasılsın?', ['she ile', 'How is she?'], ['geçmiş', 'How were you?']],
+        [
+          "I'm fine, thanks.",
+          'İyiyim, teşekkürler.',
+          ['we ile', "We're fine, thanks."],
+          ['she ile', "She's fine, thanks."]
+        ],
+        [
+          "What's your name?",
+          'Adın ne?',
+          ['his ile', "What's his name?"],
+          ['her ile', "What's her name?"]
+        ],
+        ['Me too.', 'Ben de.', ['olumsuz', 'Me neither.'], ['you ile', 'You too.']],
+        [
+          'Good morning.',
+          'Günaydın.',
+          ['akşam', 'Good evening.'],
+          ['öğleden sonra', 'Good afternoon.']
+        ],
+        [
+          'Have a nice day.',
+          'İyi günler.',
+          ['hafta sonu', 'Have a nice weekend.'],
+          ['akşam', 'Have a nice evening.']
+        ],
         [
           'Nice to meet you.',
           'Tanıştığımıza memnun oldum.',
@@ -104,6 +130,42 @@
       title: 'Yemek ve içecek',
       lines: [
         [
+          'The menu, please.',
+          'Menü lütfen.',
+          ['hesap', 'The bill, please.'],
+          ['su', 'Water, please.']
+        ],
+        [
+          'No sugar, please.',
+          'Şekersiz lütfen.',
+          ['süt', 'No milk, please.'],
+          ['olumlu (with)', 'With sugar, please.']
+        ],
+        [
+          "It's very good.",
+          'Çok güzel.',
+          ['geçmiş', 'It was very good.'],
+          ['olumsuz', "It's not very good."]
+        ],
+        [
+          'Table for one.',
+          'Bir kişilik masa.',
+          ['iki', 'Table for two.'],
+          ['soru', 'A table for one?']
+        ],
+        [
+          "I'm hungry.",
+          'Acıktım.',
+          ['susadım (thirsty)', "I'm thirsty."],
+          ['geçmiş', 'I was hungry.']
+        ],
+        [
+          'Just water, please.',
+          'Sadece su lütfen.',
+          ['kahve', 'Just coffee, please.'],
+          ['çay', 'Just tea, please.']
+        ],
+        [
           'A table for two, please.',
           'İki kişilik masa lütfen.',
           ['dört kişi', 'A table for four, please.'],
@@ -182,6 +244,27 @@
       emoji: '✈️',
       title: 'Seyahat ve yol',
       lines: [
+        ['Where is it?', 'Nerede?', ['çoğul', 'Where are they?'], ['geçmiş', 'Where was it?']],
+        [
+          'How much is it?',
+          'Ne kadar?',
+          ['çoğul', 'How much are they?'],
+          ['geçmiş', 'How much was it?']
+        ],
+        [
+          'One ticket, please.',
+          'Bir bilet lütfen.',
+          ['iki', 'Two tickets, please.'],
+          ['soru (can I have)', 'Can I have one ticket?']
+        ],
+        ['Is it far?', 'Uzak mı?', ['yakın', 'Is it near?'], ['olumlu cümle', "It's far."]],
+        ['Turn left.', 'Sola dön.', ['sağ', 'Turn right.'], ['düz git', 'Go straight on.']],
+        [
+          'Stop here, please.',
+          'Burada durun lütfen.',
+          ['orada', 'Stop there, please.'],
+          ['bekle (wait)', 'Wait here, please.']
+        ],
         [
           'Where is the train station?',
           'Tren istasyonu nerede?',
@@ -262,6 +345,42 @@
       title: 'Rica ve istek',
       lines: [
         [
+          'Yes, please.',
+          'Evet, lütfen.',
+          ['olumsuz', 'No, thank you.'],
+          ['kesinlikle', 'Yes, of course.']
+        ],
+        [
+          'Just a moment, please.',
+          'Bir dakika lütfen.',
+          ['iki dakika', 'Just two minutes, please.'],
+          ['soru (can you wait)', 'Can you wait a moment?']
+        ],
+        [
+          'Can I help you?',
+          'Yardım edebilir miyim?',
+          ['we ile', 'Can we help you?'],
+          ['daha kibar', 'May I help you?']
+        ],
+        [
+          'One more, please.',
+          'Bir tane daha lütfen.',
+          ['iki', 'Two more, please.'],
+          ['soru (can I have)', 'Can I have one more?']
+        ],
+        [
+          'Not now, thanks.',
+          'Şimdi değil, teşekkürler.',
+          ['belki sonra', 'Maybe later, thanks.'],
+          ['olumlu', 'Now, please.']
+        ],
+        [
+          "That's fine.",
+          'Olur, sorun değil.',
+          ['olumsuz', "That's not fine."],
+          ['geçmiş', 'That was fine.']
+        ],
+        [
           "I'd like a cup of tea.",
           'Bir fincan çay istiyorum.',
           ['kahve ile', "I'd like a cup of coffee."],
@@ -340,6 +459,36 @@
       emoji: '📅',
       title: 'Planlar',
       lines: [
+        [
+          "I'll be there.",
+          'Orada olacağım.',
+          ['olumsuz', "I won't be there."],
+          ['soru yap (you)', 'Will you be there?']
+        ],
+        [
+          'Maybe tomorrow.',
+          'Belki yarın.',
+          ['bugün', 'Maybe today.'],
+          ['gelecek hafta', 'Maybe next week.']
+        ],
+        [
+          "I'll call you.",
+          'Seni ararım.',
+          ['olumsuz', "I won't call you."],
+          ['she ile', "She'll call you."]
+        ],
+        [
+          "Let's go!",
+          'Hadi gidelim!',
+          ['soru (shall we)', 'Shall we go?'],
+          ['olumsuz', "Let's not go."]
+        ],
+        [
+          "I'm ready.",
+          'Hazırım.',
+          ['olumsuz', "I'm not ready."],
+          ['soru yap (you)', 'Are you ready?']
+        ],
         [
           "I'll call you tomorrow.",
           'Yarın seni ararım.',
@@ -420,6 +569,31 @@
       title: 'Günlük hayat',
       lines: [
         [
+          "I'm busy now.",
+          'Şu an meşgulüm.',
+          ['olumsuz', "I'm not busy now."],
+          ['she ile', "She's busy now."]
+        ],
+        [
+          "I'm at home.",
+          'Evdeyim.',
+          ['ofiste', "I'm at the office."],
+          ['soru yap (you)', 'Are you at home?']
+        ],
+        ["I'm late.", 'Geç kaldım.', ['olumsuz', "I'm not late."], ['we ile', "We're late."]],
+        [
+          "It's cold today.",
+          'Bugün hava soğuk.',
+          ['sıcak', "It's hot today."],
+          ['dün ile', 'It was cold yesterday.']
+        ],
+        [
+          "I'm going home.",
+          'Eve gidiyorum.',
+          ['işe (to work)', "I'm going to work."],
+          ['she ile', "She's going home."]
+        ],
+        [
           'I get up at seven.',
           'Yedide kalkarım.',
           ['she ile', 'She gets up at seven.'],
@@ -499,6 +673,37 @@
       title: 'Soru sorma',
       lines: [
         [
+          'What time is it?',
+          'Saat kaç?',
+          ['geçmiş', 'What time was it?'],
+          ['toplantı ile', 'What time is the meeting?']
+        ],
+        [
+          'Are you sure?',
+          'Emin misin?',
+          ['she ile', 'Is she sure?'],
+          ['olumlu cümle', "I'm sure."]
+        ],
+        [
+          'Where are you?',
+          'Neredesin?',
+          ['geçmiş', 'Where were you?'],
+          ['she ile', 'Where is she?']
+        ],
+        [
+          'Do you understand?',
+          'Anlıyor musun?',
+          ['she ile', 'Does she understand?'],
+          ['geçmiş', 'Did you understand?']
+        ],
+        ['Is that OK?', 'Bu olur mu?', ['olumlu cümle', "That's OK."], ['geçmiş', 'Was that OK?']],
+        [
+          'What do you mean?',
+          'Ne demek istiyorsun?',
+          ['she ile', 'What does she mean?'],
+          ['geçmiş', 'What did you mean?']
+        ],
+        [
           'Do you speak Turkish?',
           'Türkçe konuşuyor musun?',
           ['İngilizce ile', 'Do you speak English?'],
@@ -577,6 +782,28 @@
       emoji: '💼',
       title: 'İş ve toplantı',
       lines: [
+        ['Good idea.', 'İyi fikir.', ['harika', 'Great idea.'], ['olumsuz', 'Not a good idea.']],
+        ['I agree.', 'Katılıyorum.', ['olumsuz', "I don't agree."], ['she ile', 'She agrees.']],
+        [
+          'Let me check.',
+          'Bir bakayım.',
+          ['düşüneyim (think)', 'Let me think.'],
+          ['soru (can I)', 'Can I check?']
+        ],
+        [
+          'No problem.',
+          'Sorun değil.',
+          ['soru', 'Is that a problem?'],
+          ['olumlu cümle', "That's a problem."]
+        ],
+        ['Of course.', 'Tabii ki.', ['olumsuz', 'Of course not.'], ['kısa (sure)', 'Sure.']],
+        ["I'm not sure.", 'Emin değilim.', ['olumlu', "I'm sure."], ['she ile', "She's not sure."]],
+        [
+          'Sounds good.',
+          'Kulağa iyi geliyor.',
+          ['geçmiş', 'That sounded good.'],
+          ['olumsuz', "That doesn't sound good."]
+        ],
         [
           'I have a meeting at ten.',
           'Saat onda toplantım var.',
@@ -656,6 +883,31 @@
       emoji: '🆘',
       title: 'Sorun çözme',
       lines: [
+        [
+          "I don't know.",
+          'Bilmiyorum.',
+          ['she ile', "She doesn't know."],
+          ['geçmiş', "I didn't know."]
+        ],
+        [
+          'Can you repeat that?',
+          'Tekrar eder misin?',
+          ['daha kibar', 'Could you repeat that?'],
+          ['yavaşça', 'Can you say it slowly?']
+        ],
+        ["It's broken.", 'Bozuk.', ['geçmiş', 'It was broken.'], ['soru', 'Is it broken?']],
+        [
+          'Help me, please.',
+          'Yardım edin lütfen.',
+          ['us ile', 'Help us, please.'],
+          ['soru (can you)', 'Can you help me?']
+        ],
+        [
+          "Sorry, I'm late.",
+          'Pardon, geç kaldım.',
+          ['we ile', "Sorry, we're late."],
+          ['geçmiş', 'Sorry, I was late.']
+        ],
         [
           "Sorry, I don't understand.",
           'Pardon, anlamadım.',
@@ -739,12 +991,19 @@
   const ORDER = ['intro', 'want', 'food', 'travel', 'ask', 'day', 'plan', 'work', 'problem'];
   RAW.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 
+  // Seviye cümle uzunluğundan: 2–3 kelime → 1, 4 → 2, 5 → 3, 6+ → 4 (bkz. TASARIM.md).
+  function levelOf(en) {
+    const w = en.split(/\s+/).filter(Boolean).length;
+    return w <= 3 ? 1 : w === 4 ? 2 : w === 5 ? 3 : 4;
+  }
+
   const TOPICS = RAW.map(t => ({
     key: t.key,
     emoji: t.emoji,
     title: t.title,
     items: t.lines.map(([en, tr, ...tf]) => ({
       id: t.key + ':' + slug(en),
+      lvl: levelOf(en),
       en,
       tr,
       tf: tf.map(([cmd, to]) => ({ cmd, en: to }))
@@ -756,9 +1015,31 @@
   function itemAt(topic, phase, k) {
     const it = topic.items[phase === 4 ? k >> 1 : k];
     if (!it) return null;
-    if (phase !== 4) return { k, id: it.id, show: it.en, tr: it.tr, target: it.en };
+    const base = { k, p: phase, t: topic.key, base: it.id, lvl: it.lvl, tr: it.tr };
+    if (phase !== 4) return Object.assign(base, { id: it.id, show: it.en, target: it.en });
     const t = it.tf[k & 1];
-    return { k, id: it.id + '>' + slug(t.en), show: it.en, cmd: t.cmd, tr: it.tr, target: t.en };
+    return Object.assign(base, {
+      id: it.id + '>' + slug(t.en),
+      show: it.en,
+      cmd: t.cmd,
+      target: t.en
+    });
+  }
+
+  // Koç için katalog ve cümle kimliğinden soru: [{ id, lvl, topic }]
+  const CATALOG = [];
+  const WHERE = new Map();
+  TOPICS.forEach(t =>
+    t.items.forEach((it, i) => {
+      CATALOG.push({ id: it.id, lvl: it.lvl, topic: t.key });
+      WHERE.set(it.id, { t, i });
+    })
+  );
+  // n: 4. aşamada hangi dönüşümün geleceğini değiştirir (gün, sıra…)
+  function itemFor(id, phase, n) {
+    const w = WHERE.get(id);
+    if (!w) return null;
+    return itemAt(w.t, phase, phase === 4 ? w.i * 2 + ((n || 0) % 2) : w.i);
   }
 
   function round(topic, phase, rnd, day) {
@@ -767,9 +1048,9 @@
       const j = Math.floor(rnd() * (i + 1));
       [idx[i], idx[j]] = [idx[j], idx[i]];
     }
-    return idx.map((i, n) =>
-      itemAt(topic, phase, phase === 4 ? i * 2 + (((day || 0) + n) % 2) : i)
-    );
+    return idx
+      .slice(0, 12)
+      .map((i, n) => itemAt(topic, phase, phase === 4 ? i * 2 + (((day || 0) + n) % 2) : i));
   }
 
   // Cümlenin ekranda kalma süresi (2. aşama): kısa cümle ~2 sn, uzun cümle ~4 sn.
@@ -805,5 +1086,16 @@
     return phase;
   }
 
-  return { PHASES, TOPICS, round, itemAt, showMs, median, suggest };
+  return {
+    PHASES,
+    TOPICS,
+    CATALOG,
+    round,
+    itemAt,
+    itemFor,
+    levelOf,
+    showMs,
+    median,
+    suggest
+  };
 });

@@ -38,9 +38,9 @@ Hiçbir seviye kilitli değil; istediğin yerden başlayabilirsin. İlerlemen ya
 
 Modeller gerçek beyni bire bir taklit etmez; fikirleri kendi ellerinle görebilmen için sadeleştirilmiştir. Her seviye neyi basitleştirdiğini açıkça yazar.
 
-## Ayrı bölüm: Hızlı konuşma (İngilizce)
+## Ayrı bölüm: Konuşma koçu (İngilizce)
 
-[`ingilizce/`](https://yucelgencler.github.io/brain/ingilizce/) bildiğin İngilizce cümleleri hızlı ve kolay çıkarmayı çalıştırır: cümle gelir, sesli söylersin, mikrofon kontrol eder; yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin. Dört aşama (ısın, hatırla, Türkçesinden çıkar, değiştir), dokuz gerçek hayat konusu, kaldığın yerden devam. Yöntem: [YONTEM.md](ingilizce/YONTEM.md). Kursun geri kalanından bağımsızdır.
+[`ingilizce/`](https://yucelgencler.github.io/brain/ingilizce/) bildiğin İngilizce cümleleri hızlı ve kolay çıkarmayı çalıştıran bir koç: seviye testiyle seni tanır, her cümlenin hangi basamakta olduğunu (yeni → otomatik → esnek) kaydeder, takıldıklarını öne alır, her gün kısa bir antrenman kurar ve seviyeni yukarı taşır. Cümle gelir, sesli söylersin, mikrofon kontrol eder. Eller serbest modu ve iPhone uygulaması (`ingilizce-ios/`) var. Tasarım: [TASARIM.md](ingilizce/TASARIM.md), yöntem: [YONTEM.md](ingilizce/YONTEM.md).
 
 ## Kendi bilgisayarında açmak
 

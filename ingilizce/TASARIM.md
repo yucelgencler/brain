@@ -37,13 +37,13 @@ Konular karışık; her cümlenin aşaması basamağına göre seçilir. Hedef b
 
 ## 4. Seviyeler
 
-| Seviye | İçerik |
-|---|---|
-| 1 | 1–4 kelimelik kalıplar (No problem. · Me too. · Of course.) |
-| 2 | 5–6 kelime, tek yapı (Can I have the bill?) |
-| 3 | 7–8 kelime (I'd like to sit by the window.) |
-| 4 | 9+ kelime; soru, geçmiş, gelecek |
-| 5 | İki parçalı cümleler (ileride) |
+| Seviye | İçerik | Örnek |
+|---|---|---|
+| 1 | 2–3 kelimelik kalıplar | No problem. · Me too. · Of course. |
+| 2 | 4 kelime | Can I help you? · I'm here on business. |
+| 3 | 5 kelime | Can I pay by card? · What do you recommend for…? |
+| 4 | 6 kelime ve üstü | I'd like to sit by the window. |
+| 5 | Uzun ve iki parçalı (ileride) | If the price is right, we'll order today. |
 
 Bir seviyedeki cümlelerin %80'i Otomatik olunca bir üst seviye açılır.
 
