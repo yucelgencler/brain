@@ -367,11 +367,14 @@
   function coachPlan() {
     return CO.buildSession(S.coach, FL.CATALOG, today(), LEN[S.settings.len] || 14, rnd);
   }
-  function beginCoach() {
-    const items = coachPlan()
+  function beginCoach(plan) {
+    const items = (plan || coachPlan())
       .map((x, n) => FL.itemFor(x.id, x.p, today() + n))
       .filter(Boolean);
-    if (!items.length) return toast('Bugünlük çalışılacak cümle kalmadı.');
+    if (!items.length)
+      return toast(
+        plan ? 'Bu listede çalışılacak cümle yok.' : 'Bugünlük çalışılacak cümle kalmadı.'
+      );
     S.flu.resume = null;
     save();
     F = newRound(COACH_T, items[0].p, items, 0, [], 'coach');
@@ -389,8 +392,16 @@
   function beginPlace() {
     const used = new Set();
     const pst = CO.placeStart();
-    F = newRound(PLACE_T, 3, placeItems(pst.lvl, used), 0, [], 'place');
-    Object.assign(F, { pst, used, pres: [] });
+    // Önce 3 çok kolay cümleyle ısınma (duy, tekrar et): kişisel tepki süresi ölçülür, seviyeye sayılmaz.
+    const warm = R.shuffle(
+      FL.CATALOG.filter(c => c.lvl === 1 && c.en.split(' ').length <= 3).map(c => c.id),
+      rnd
+    )
+      .slice(0, 3)
+      .map(id => Object.assign(FL.itemFor(id, 1), { warm: true }));
+    warm.forEach(x => used.add(x.base));
+    F = newRound(PLACE_T, 1, warm.concat(placeItems(pst.lvl, used)), 0, [], 'place');
+    Object.assign(F, { pst, used, pres: [], warm: [] });
     go();
   }
 
@@ -484,41 +495,78 @@
       );
     if (ins.weakTopic)
       notes.push(`En zayıf konu: <b>${esc(topicOf(ins.weakTopic.topic).title)}</b>.`);
+    if (ins.hardStructs.length)
+      notes.push(
+        `Zorlandığın yapılar: ${ins.hardStructs
+          .slice(0, 3)
+          .map(x => `<b>${esc(x.k)}…</b>`)
+          .join(', ')}.`
+      );
     if (ins.words.length)
       notes.push(
         `En çok düşürdüğün kelimeler: ${ins.words.map(x => `<b>${esc(x.w)}</b> (${x.n})`).join(', ')}.`
       );
     if (ses.length)
       notes.push(
-        `Cevaba başlama: son antrenmanda <b>${secs(ses[ses.length - 1].lat)}</b>${ses.length > 1 ? `, ilkinde ${secs(ses[0].lat)}` : ''}. Hızlı sayılma eşiğin: ${secs(ins.fast)}.`
+        `Cevaba başlama: son antrenmanda <b>${secs(ses[ses.length - 1].lat)}</b>${ses.length > 1 ? `, ilkinde ${secs(ses[0].lat)}` : ''}. Hızlı sayılma eşiğin: ${secs(ins.fast)}${m.base ? ` (tepki süren ${secs(m.base)} + dil payı)` : ''}.`
       );
     if (!notes.length) notes.push('Birkaç antrenmandan sonra koç burada seni anlatacak.');
-    const hard = ins.hard
-      .slice(0, 25)
-      .map(id => {
-        const it = FL.itemFor(id, 1);
-        const x = m.items[id];
-        return `<li>${play(it.target)}<span><span class="en">${esc(it.target)}</span><br><span class="muted small">${esc(it.tr)} · ${CO.STEPS[x.st]} · ${x.miss} kez takıldın</span></span></li>`;
-      })
-      .join('');
+    // Cümle listesi: dinle, İngilizcesi, Türkçesi, basamak
+    const sentList = (ids, extra) =>
+      ids
+        .slice(0, 60)
+        .map(id => {
+          const it = FL.itemFor(id, 1);
+          const x = m.items[id];
+          return `<li>${play(it.target)}<span><span class="en">${esc(it.target)}</span><br><span class="muted small">${esc(it.tr)} · ${CO.STEPS[x.st]}${extra ? extra(x) : ''}</span></span></li>`;
+        })
+        .join('');
+    const chips = (ws, n) =>
+      ws
+        .slice(0, 400)
+        .map(w => `<span class="tag">${esc(w)}${n ? ` <small>${n(w)}</small>` : ''}</span>`)
+        .join(' ');
+    const block = (icon, title, count, body, open, focus) =>
+      `<details class="card lst" ${open ? 'open' : ''}><summary>${icon} ${title} <span class="muted">(${count})</span></summary>${count ? (focus ? `<p><button class="btn primary small" data-focus="${focus}">▶ ${focus === 'words' ? 'Bu kelimelerle çalış' : 'Bunları çalış'}</button></p>` : '') + body : '<p class="muted small">Henüz yok.</p>'}</details>`;
     $app.innerHTML = `
       <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <h1>Durumum</h1>
       <section class="card">
         <p class="coach-h">Seviye ${m.level} <span class="muted small">· ${esc(LEVEL_NAME[m.level])}</span></p>
+        <p class="muted small">Tahmini seviye <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
         <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">${lv.auto}/${lv.total} cümle otomatik · %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye'}</span></p>
-        <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek (düşünmeden, hızlı söyleyebildiklerin).</p>
+        <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek, <b>${ins.known.length}</b> kelimeyi doğru kullandın.</p>
       </section>
       <h2>Basamaklar</h2>
       <ul class="card steps-list">${steps}</ul>
       <h2>Koçun notları</h2>
       <ul class="card coach-notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>
-      <h2>Zorlandıkların${ins.hard.length ? ` (${ins.hard.length})` : ''}</h2>
-      ${hard ? `<ul class="card slist">${hard}</ul>` : '<p class="muted">Şu an zorlandığın cümle yok.</p>'}
+      <h2>Listeler</h2>
+      ${block('🔴', 'Zorlandıkların', ins.hard.length, `<ul class="slist">${sentList(ins.hard, x => ` · ${x.miss} kez takıldın`)}</ul>`, ins.hard.length > 0, 'hard')}
+      ${block('🟡', 'Doğru ama yavaş', ins.slow.length, `<ul class="slist">${sentList(ins.slow)}</ul>`, false, 'slow')}
+      ${block('🟢', 'Rahat cümlelerin', ins.easy.length, `<ul class="slist">${sentList(ins.easy)}</ul>`)}
+      ${block('⚠️', 'Zayıf kelimeler', ins.weakWords.length, `<p class="chips">${chips(ins.weakWords, w => m.words[w].miss)}</p>`, false, 'words')}
+      ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="chips">${chips(ins.known)}</p>`)}
+      ${block(
+        '🧩',
+        'Yapılar',
+        ins.easyStructs.length + ins.hardStructs.length,
+        `${ins.easyStructs.length ? `<p class="small"><b>Rahat:</b></p><p class="chips">${chips(ins.easyStructs.map(x => x.k + '…'))}</p>` : ''}${ins.hardStructs.length ? `<p class="small"><b>Zorlandığın:</b></p><p class="chips">${chips(ins.hardStructs.map(x => x.k + '…'))}</p>` : ''}`
+      )}
       <div class="actions"><button class="btn primary" data-go="coach" ${m.placed ? '' : 'hidden'}>Bugünkü antrenman</button><button class="btn" data-go="place">Seviye testini ${m.placed ? 'yeniden ' : ''}yap</button></div>`;
     $app
       .querySelectorAll('[data-go]')
       .forEach(b => (b.onclick = () => (b.dataset.go === 'place' ? beginPlace() : beginCoach())));
+    // Odaklı çalışma: listedeki cümlelerle (ya da zayıf kelimeleri içerenlerle) bir antrenman
+    $app
+      .querySelectorAll('[data-focus]')
+      .forEach(
+        b =>
+          (b.onclick = () =>
+            beginCoach(
+              CO.focusSession(m, FL.CATALOG, b.dataset.focus, LEN[S.settings.len] || 14, rnd)
+            ))
+      );
   }
 
   // ---------------- tur
@@ -531,7 +579,7 @@
             topic: F.topic.key,
             phase: F.phase,
             i: F.i,
-            items: F.items.map(x => [x.t, x.p, x.k, x.retry ? 1 : 0]),
+            items: F.items.map(x => [x.t, x.p, x.k, x.retry ? x.rep || 1 : 0, x.fresh ? 1 : 0]),
             res: F.res
           }
         : null;
@@ -542,9 +590,9 @@
     if (!F) {
       const r = S.flu.resume;
       if (r) {
-        const items = r.items.map(([t, p, k, re]) => {
+        const items = r.items.map(([t, p, k, re, fr]) => {
           const x = topicOf(t) && FL.itemAt(topicOf(t), p, k);
-          if (x && re) x.retry = true;
+          if (x && re) Object.assign(x, { retry: true, rep: re, fresh: !!fr });
           return x;
         });
         const head = r.mode === 'coach' ? COACH_T : null;
@@ -702,7 +750,8 @@
     const ok = markOk != null ? markOk : !!F.firstOk;
     const good = ok && !F.help;
     F.res.push({ ok: good, lat: F.help ? null : F.lat });
-    record(it, good);
+    const r = record(it, good);
+    if (F.mode !== 'place') reinforce(it, good, r);
     MIC.stop();
     F.i++;
     if (F.mode === 'place' && F.i >= F.items.length) {
@@ -718,13 +767,20 @@
   // Koçun kaydı: basamak, takılma, düşürülen kelimeler, hız. Takıldığın cümle aynı turda
   // birkaç cümle sonra bir kez daha gelir (bu tekrar kayda ikinci kez yazılmaz).
   function record(it, good) {
-    if (!it || !it.base || it.retry) return;
+    if (!it || !it.base || it.retry) return null;
     const lat = F.help ? null : F.lat;
     const r = CO.update(
       S.coach,
       it.base,
       it.p || F.phase,
-      { ok: good, lat, missed: good ? [] : F.firstMiss || [], mic: micOn() },
+      {
+        ok: good,
+        lat,
+        missed: good ? [] : F.firstMiss || [],
+        mic: micOn(),
+        text: it.target,
+        lvl: it.lvl
+      },
       today()
     );
     F.log.push({
@@ -734,13 +790,38 @@
       good,
       missed: good ? [] : F.firstMiss || []
     });
-    if (F.mode === 'place') {
+    if (F.mode === 'place' && it.warm) {
+      // Isınma: duyduğunu tekrar etme süresi = senin ve telefonun tepki süresi (kişisel hız tabanı).
+      if (good && lat != null && micOn()) F.warm.push(lat);
+      if (F.items.slice(F.i + 1).every(x => !x.warm) && F.warm.length >= 2)
+        S.coach.base = Math.round(FL.median(F.warm));
+    } else if (F.mode === 'place') {
       const fast = good && (micOn() ? lat != null && lat <= CO.fastMs(S.coach) : true);
       F.pres.push({ ok: good, fast });
-    } else if (!good) {
-      F.items.splice(Math.min(F.i + 5, F.items.length), 0, Object.assign({}, it, { retry: true }));
     }
     save();
+    return r;
+  }
+
+  // Tur içi pekiştirme (bu tekrarlar kayda ikinci kez yazılmaz):
+  // - takılınca 2 cümle sonra yeniden; o tekrar doğruysa 5 cümle sonra bir kez daha (aralık açılır);
+  // - yeni cümle ilk kez doğru söylenince birkaç cümle sonra bakmadan (2. aşama) bir kez daha;
+  // - bir cümle turda en fazla 3 kez tekrar gelir.
+  function reinforce(it, good, r) {
+    const rep = it.rep || 0;
+    if (!it.base || rep >= 3) return;
+    const put = (gap, x) =>
+      F.items.splice(
+        Math.min(F.i + 1 + gap, F.items.length),
+        0,
+        Object.assign(x, { retry: true, rep: rep + 1 })
+      );
+    if (!good) return put(2, Object.assign({}, it));
+    if (it.retry && rep === 1 && !it.fresh) return put(5, Object.assign({}, it));
+    if (!it.retry && r && r.before === 0 && (it.p || F.phase) === 1) {
+      const x = FL.itemFor(it.base, 2, F.i);
+      if (x) put(4, Object.assign(x, { fresh: true }));
+    }
   }
 
   function finish() {
@@ -782,7 +863,7 @@
     if (hands()) {
       const seq = F.seq;
       TTS.say(
-        `Antrenman bitti. ${n} cümleden ${ok} tanesi ilk seferde doğru. ${up} cümle bir basamak çıktı.${lvlUp ? ` Tebrikler, ${S.coach.level}. seviyeye geçtin.` : ''} Yeni antrenman beş saniye sonra başlıyor.`,
+        `Antrenman bitti. ${n} cümleden ${ok} tanesi ilk seferde doğru. ${up} cümle bir basamak çıktı.${lvlUp > 0 ? ` Tebrikler, ${S.coach.level}. seviyeye geçtin.` : lvlUp < 0 ? ` Bir süre ${S.coach.level}. seviyede pekiştireceğiz.` : ''} Yeni antrenman beş saniye sonra başlıyor.`,
         false,
         () =>
           setTimeout(
@@ -800,7 +881,7 @@
     S.coach.placed = true;
     S.flu.resume = null;
     save();
-    F.end = { lvl: F.pst.result, n: F.log.length, ok: F.log.filter(x => x.good).length };
+    F.end = { lvl: F.pst.result, n: F.pres.length, ok: F.pres.filter(x => x.ok).length };
     F.stage = 'end';
     renderEnd();
     if (hands()) TTS.say(`Seviye testi bitti. Seviyen ${F.end.lvl}.`, false, null, 'tr');
@@ -817,7 +898,8 @@
       <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <section class="card done">
         <p class="big">Antrenman bitti</p>
-        ${e.lvlUp ? `<p class="verdict ok">Tebrikler, ${S.coach.level}. seviyeye geçtin: ${LEVEL_NAME[S.coach.level]}.</p>` : ''}
+        ${e.lvlUp > 0 ? `<p class="verdict ok">Tebrikler, ${S.coach.level}. seviyeye geçtin: ${LEVEL_NAME[S.coach.level]}.</p>` : ''}
+        ${e.lvlUp < 0 ? `<p class="muted">Son cevaplarına göre bir süre ${S.coach.level}. seviyede pekiştireceğiz; sağlamlaşınca yeniden yükselir.</p>` : ''}
         <p><b>${e.ok}/${e.n}</b> cümle ilk denemede doğru${e.lat != null ? ` · cevaba başlama ortalaması <b>${secs(e.lat)}</b>` : ''}</p>
         <ul class="coach-notes">
           <li><b>${e.up}</b> cümle bir basamak çıktı${e.down ? `, <b>${e.down}</b> cümle geri indi` : ''}.</li>
@@ -921,7 +1003,7 @@
     const pct = Math.round((F.i / F.items.length) * 100);
     $app.innerHTML = `
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
-        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? `${F.pst.lvl}. seviye · ${F.i + 1}` : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
+        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? (F.items[F.i] && F.items[F.i].warm ? `ısınma · ${F.i + 1}/3` : `${F.pst.lvl}. seviye · ${F.i + 1}`) : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
         <button class="btn ghost fs-btn" data-fx="fs" aria-label="Yazı boyu: ${FS_NAME[S.settings.fs || 1]}">A<small>${(S.settings.fs || 1) > 1 ? '+'.repeat(FS.indexOf(S.settings.fs)) : ''}</small></button></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <section class="flu-stage" aria-live="polite">

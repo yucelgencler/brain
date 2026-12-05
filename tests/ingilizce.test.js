@@ -200,7 +200,7 @@ test('koç: seviye atlama ve içgörüler', () => {
     c => (m.items[c.id] = { st: 4, miss: 0, due: 99, n: 1, ok: 1, lats: [], w: {}, p3ok: 1 })
   );
   assert.ok(C.levelStatus(m, FL.CATALOG, 1).pct >= 0.8);
-  assert.strictEqual(C.maybeLevelUp(m, FL.CATALOG), true);
+  assert.strictEqual(C.maybeLevelUp(m, FL.CATALOG), 1);
   assert.strictEqual(m.level, 2);
   C.update(m, l1[l1.length - 1].id, 1, { ok: false, missed: ['the'] }, 1);
   for (let i = 0; i < 5; i++) C.update(m, 'z' + i, 3, { ok: i < 2 }, 1);
@@ -209,6 +209,104 @@ test('koç: seviye atlama ve içgörüler', () => {
   assert.strictEqual(ins.hard[0], l1[l1.length - 1].id);
   assert.deepStrictEqual(ins.words[0], { w: 'the', n: 1 });
   assert.strictEqual(ins.weakPhase.p, 3);
+});
+
+test('ölçme: Elo — beklenmedik başarı puanı çok, beklenen başarı az artırır', () => {
+  const m = C.blank();
+  const hard = C.prob(m, 'x', 4, 3),
+    easy = C.prob(m, 'y', 1, 1);
+  assert.ok(hard < 0.2 && easy > 0.8, `zor ${hard.toFixed(2)}, kolay ${easy.toFixed(2)}`);
+  const t0 = m.theta;
+  C.update(m, 'y', 1, { ok: true, lvl: 1, text: 'Me too.' }, 1);
+  const gainEasy = m.theta - t0;
+  const t1 = m.theta;
+  C.update(
+    m,
+    'x',
+    3,
+    { ok: true, mic: true, lat: 800, lvl: 4, text: 'I would like to sit here.' },
+    1
+  );
+  assert.ok(m.theta - t1 > gainEasy * 3, 'zor cümlede başarı daha çok kazandırır');
+  const t2 = m.theta;
+  C.update(m, 'z', 1, { ok: false, lvl: 1, text: 'No problem.' }, 1);
+  assert.ok(m.theta < t2, 'kolay cümlede takılmak puanı düşürür');
+  assert.ok(m.items.x.d < 3.5, 'bilinen zor cümlenin zorluğu düşer');
+  assert.strictEqual(C.confidence(m), 'düşük');
+});
+
+test('ölçme: doğru ama yavaş cevap tam puan almaz; hız eşiği kişisel tabana göre', () => {
+  const a = C.blank(),
+    b = C.blank();
+  C.update(a, 'q', 3, { ok: true, mic: true, lat: 900, lvl: 2, text: 'Is it far?' }, 1);
+  C.update(b, 'q', 3, { ok: true, mic: true, lat: 6000, lvl: 2, text: 'Is it far?' }, 1);
+  assert.ok(a.theta > b.theta, 'hızlı doğru > yavaş doğru');
+  assert.strictEqual(b.items.q.st, 3, 'yavaş: Çıkarabiliyor');
+  const m = C.blank();
+  m.base = 1000;
+  assert.strictEqual(C.fastMs(m), 2200, 'taban + 1,2 sn');
+});
+
+test('ölçme: kelime modeli, zayıf kelimeler, yapılar, listeler', () => {
+  const m = C.blank();
+  const cat = FL.CATALOG;
+  const can = cat.filter(c => /^Can I /.test(c.en)).slice(0, 3);
+  const pick = cat.filter(c => /^Where is/.test(c.en)).slice(0, 2);
+  for (const c of can)
+    C.update(m, c.id, 3, { ok: true, mic: true, lat: 500, lvl: c.lvl, text: c.en }, 1);
+  for (const c of pick)
+    for (let i = 0; i < 2; i++)
+      C.update(m, c.id, 1, { ok: false, lvl: c.lvl, text: c.en, missed: ['the', 'is'] }, 1);
+  const ins = C.insights(m, cat);
+  assert.ok(ins.known.includes('can') && ins.known.includes('i'));
+  assert.ok(ins.weakWords.includes('the') || ins.weakWords.includes('is'));
+  assert.ok(ins.easy.length >= 3, 'hızlı ve doğru cümleler rahat listesinde');
+  assert.ok(
+    ins.easyStructs.some(x => x.k === 'can i'),
+    'Can I… rahat yapı'
+  );
+  assert.ok(
+    ins.hardStructs.some(x => x.k === 'where is'),
+    'Where is… zor yapı'
+  );
+  assert.strictEqual(C.structureOf("I'll call you."), "i'll call");
+});
+
+test('ölçme: eski kayıtta yetenek puanı seviyeden başlar', () => {
+  const old = { v: 1, placed: true, level: 3, items: {}, ph: {}, errs: {}, p3: [], sessions: [] };
+  const m = C.ensure(old);
+  assert.strictEqual(m.theta, 2.5);
+  assert.ok(m.words && m.tn === 0);
+});
+
+test('pekiştirme: zayıf kelime / zor yapı içeren cümleler öne; odaklı çalışma', () => {
+  const m = C.blank();
+  m.placed = true;
+  m.level = 2;
+  const cat = FL.CATALOG;
+  const where = cat.filter(c => /^Where is/.test(c.en));
+  const plain = cat.filter(c => c.lvl === 2 && !/^Where is/.test(c.en)).slice(0, 12);
+  // "where is" yapısında takılmalar; günleri henüz gelmemiş (gelecek)
+  for (const c of where.slice(0, 3)) {
+    C.update(m, c.id, 1, { ok: false, lvl: c.lvl, text: c.en, missed: ['where'] }, 1);
+    C.update(m, c.id, 1, { ok: true, lvl: c.lvl, text: c.en }, 2);
+    m.items[c.id].due = 50;
+  }
+  for (const c of plain) {
+    C.update(m, c.id, 1, { ok: true, lvl: c.lvl, text: c.en }, 1);
+    m.items[c.id].due = 50;
+  }
+  const ses = C.buildSession(m, cat, 10, 8, R.rng(3)).map(x => x.id);
+  assert.ok(
+    where.slice(0, 3).some(c => ses.includes(c.id)),
+    'zor yapıdaki cümle, günü gelmeden pekiştirme için gelir'
+  );
+  assert.ok(!plain.some(c => ses.includes(c.id)), 'oturmuş sıradan cümle günü gelmeden gelmez');
+  const hard = C.focusSession(m, cat, 'hard', 14, R.rng(1)).map(x => x.id);
+  assert.ok(hard.length >= 1 && hard.every(id => m.items[id].miss > 0));
+  m.words.where = { ok: 0, miss: 3 };
+  const w = C.focusSession(m, cat, 'words', 14, R.rng(1));
+  assert.ok(w.length >= 3 && w.every(x => /\bwhere\b/i.test(cat.find(c => c.id === x.id).en)));
 });
 
 console.log(`\n${passed} test geçti.`);

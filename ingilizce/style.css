@@ -673,3 +673,25 @@ label.switch {
 .done .coach-notes {
   text-align: left;
 }
+.lst {
+  margin: 0.5rem 0;
+}
+.lst summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.lst .slist {
+  margin-top: 0.8rem;
+}
+.chips {
+  line-height: 2;
+  margin: 0.6rem 0 0;
+}
+.chips .tag small {
+  color: var(--bad);
+}
+.btn.small {
+  font-size: 0.95rem;
+  padding: 0.45rem 0.9rem;
+  margin-top: 0.7rem;
+}

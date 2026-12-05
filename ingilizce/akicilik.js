@@ -1031,7 +1031,7 @@
   const WHERE = new Map();
   TOPICS.forEach(t =>
     t.items.forEach((it, i) => {
-      CATALOG.push({ id: it.id, lvl: it.lvl, topic: t.key });
+      CATALOG.push({ id: it.id, lvl: it.lvl, topic: t.key, en: it.en });
       WHERE.set(it.id, { t, i });
     })
   );

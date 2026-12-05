@@ -17,12 +17,24 @@ Her cümle için kayıt: kaç kez soruldu, ilk denemede doğru, takılma, son ce
 
 - Takılınca bir basamak iner; aynı oturumda birkaç cümle sonra yeniden sorulur; ertesi gün öne gelir.
 - Tekrar aralığı basamakla uzar: 1, 1, 3, 7, 14, 30 gün (aralıklı tekrar).
-- Hız eşiği kişiseldir: kullanıcının doğru 3. aşama cevaplarındaki süresinin ortancasının %85'i (en az 1,2 sn); mikrofonsuz kullanımda hız şartı yerine iki doğru aranır.
+- Hız eşiği kişiseldir: kullanıcının doğru 3. aşama cevaplarındaki süresinin ortancasının %85'i, ısınmada ölçülen tepki süresi tabanına göre sınırlanır (taban + 0,4 … taban + 2,5 sn); mikrofonsuz kullanımda hız şartı yerine iki doğru aranır.
 - Bu kayıtlardan çıkan genel resim: beceri (aşama) başarısı, konu doluluğu, en çok düşürülen kelimeler, hız eğrisi.
 
 ## 2. Seviye testi (yerleştirme)
 
-Yaklaşık 3 dakika, Türkçeden söyleme (3. aşama). Merdiven yöntemi: 2. seviyeden başlar; bir seviyede 3 cümlenin en az 2'si doğru ve hızlıysa bir üst seviyeye, en fazla 1'i doğruysa bir alta iner ya da durur. Sonuç: başlangıç seviyesi; sorulan cümleler doğrudan doğru basamağa yazılır (bildiğini yeniden öğretmez).
+Yaklaşık 3 dakika, Türkçeden söyleme (3. aşama). Önce 3 çok kolay cümleyle ısınma (tepki süresi tabanı). Merdiven yöntemi: 1. seviyeden başlar; bir seviyede 3 cümlenin en az 2'si doğru ve hızlıysa bir üst seviyeye, en fazla 1'i doğruysa bir alta iner ya da durur. Sonuç: başlangıç seviyesi; sorulan cümleler doğrudan doğru basamağa yazılır (bildiğini yeniden öğretmez).
+
+## 2b. Ölçme: koç seni ne kadar doğru tanıyor
+
+Ölçme tek seferlik değil, süreklidir; her cevap kanıttır.
+
+- **Yetenek puanı (Elo):** kullanıcının bir puanı (θ), her cümlenin bir zorluk puanı (d) vardır; aşama zorluğu da eklenir (1 · Isın en kolay, 4 · Değiştir en zor). Beklenen başarı P = 1 / (1 + e^−(θ − d − aşama)). Her cevaptan sonra ikisi birlikte güncellenir (doğru ve hızlı = 1, doğru ama yavaş = 0,7, yanlış = 0); başta hızlı, veri biriktikçe yavaş değişir. Seviye tahmini θ'dan çıkar ve güveniyle gösterilir (az veri: düşük güven).
+- **Kelime modeli:** doğru söylenen cümledeki her kelime "biliyor" kanıtıdır; düşürülen / yanlış söylenen kelime "zayıf" kanıtıdır. Bildiğin ve zayıf kelimeler kayıtlıdır.
+- **Kişisel hız tabanı:** seviye testinin başında 3 çok kolay cümleyle kullanıcının ve cihazın tepki süresi ölçülür; "hızlı" eşiği bu tabana göre konur (dil hızı, cihaz gecikmesinden ayrılır). Doğru ama yavaş cümleler ayrıca izlenir.
+- **Ölçüme göre hareket:** yeni cümleler, başarma ihtimali yaklaşık %55–65 olan (öğrenilebilir: ne bilinen ne çok zor) ve en fazla bir bilinmeyen kelime içerenlerden seçilir; zayıf kelime içerenler öne alınır. Seviye puanı yükseldikçe (ya da seviyedeki cümlelerin %80'i otomatikleşince) bir üst seviye açılır; puan belirgin düşerse bir alt seviyeye inilir.
+- **Pekiştirme:** tur içinde takılınan cümle 2 cümle sonra, o da doğruysa 5 cümle sonra bir kez daha gelir (aralık açılır, en fazla 3 tekrar); ilk kez doğru söylenen yeni cümle birkaç cümle sonra bakmadan (2. aşama) yeniden gelir. Tur kurulurken zayıf kelime ya da zorlandığın yapıyı (açılış kalıbı: "Where is…", "Can I…") içeren, henüz oturmamış cümleler tekrar günü gelmeden öne alınır.
+- **Görünürlük:** Durumum'da tahmini seviye ve güveni; zorlandığın, doğru ama yavaş, rahat cümleler; zayıf ve bildiğin kelimeler; rahat ve zor yapılar. Her listeden "Bunları çalış" ile odaklı antrenman başlar.
+- **Sınır:** konuşma tanıma bazen yanlış duyar; koç tek cevaba değil birikime bakar. Anlamca değerlendirme yapay zekâ aşamasında gelir.
 
 ## 3. Bugünkü antrenman
 
@@ -83,7 +95,8 @@ Kural: yapay zekâ çıktısı da kanıta dayalı yöntemi izler (doğru model, 
 
 ## Kurulum sırası
 
-1. **Temel:** öğrenen modeli, seviye testi, Bugünkü antrenman, zorlandıkların, seviye 1 kalıpları, tur sonu özeti, Durumum.
+1. **Temel:** öğrenen modeli, seviye testi, Bugünkü antrenman, zorlandıkların, seviye 1 kalıpları, tur sonu özeti, Durumum. ✓
+   - **Ölçme:** Elo yetenek puanı, kelime modeli, kişisel hız tabanı, ölçüme göre cümle seçimi, pekiştirme, listeler ve odaklı çalışma. ✓
 2. **Koç analizi:** hata türleri, hız eğrisi, zayıf beceri/konu, haftalık özet.
 3. **Yapay zekâ — değerlendirme ve üretim:** anlamca değerlendirme, sana özel cümle üretimi, kişisel cümleler.
 4. **Yapay zekâ — serbest konuşma:** sesli durum konuşmaları.

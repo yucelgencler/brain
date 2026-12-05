@@ -24,7 +24,11 @@
       ph: { 1: { n: 0, ok: 0 }, 2: { n: 0, ok: 0 }, 3: { n: 0, ok: 0 }, 4: { n: 0, ok: 0 } },
       errs: {},
       p3: [], // doğru 3. aşama cevap süreleri (mikrofonla) → kişisel hız eşiği
-      sessions: []
+      sessions: [],
+      theta: 0.5, // yetenek puanı (Elo); seviye tahmini ≈ θ + 0,5
+      tn: 0, // yetenek puanını besleyen cevap sayısı (güven)
+      base: null, // kişisel tepki süresi tabanı (ms), seviye testinin ısınmasından
+      words: {} // kelime → { ok, miss }
     };
   }
   function ensure(m) {
@@ -32,6 +36,8 @@
     if (!m || m.v !== 1) return b;
     for (const k of Object.keys(b)) if (m[k] == null) m[k] = b[k];
     for (const p of [1, 2, 3, 4]) if (!m.ph[p]) m.ph[p] = { n: 0, ok: 0 };
+    // Ölçme eklenmeden önce seviye testi yapılmışsa yetenek puanı o seviyeden başlar.
+    if (m.placed && !m.tn && m.theta === 0.5) m.theta = m.level - 0.5;
     return m;
   }
 
@@ -43,14 +49,53 @@
   }
 
   // Kişisel hız eşiği: doğru 3. aşama cevaplarının ortancasının %85'i (1,2–3 sn); az veri varken 2,5 sn.
+  // Kişisel hız eşiği. Taban varsa (ısınmadaki tepki süresi): taban + dil için pay.
   function fastMs(m) {
-    if (m.p3.length < 5) return 2500;
-    return Math.max(1200, Math.min(3000, Math.round(median(m.p3) * 0.85)));
+    const lo = m.base ? m.base + 400 : 1200,
+      hi = m.base ? m.base + 2500 : 3000,
+      def = m.base ? m.base + 1200 : 2500;
+    if (m.p3.length < 5) return Math.round(def);
+    return Math.round(Math.max(lo, Math.min(hi, median(m.p3) * 0.85)));
+  }
+
+  // ---- Elo: yetenek (θ) ve cümle zorluğu (d) birlikte; aşamanın kendi zorluğu eklenir.
+  const OFF = { 1: -1.5, 2: -0.8, 3: 0, 4: 0.5 };
+  const d0 = lvl => (lvl || 1) - 0.5;
+  function prob(m, id, lvl, p) {
+    const it = m.items[id];
+    const d = it && it.d != null ? it.d : d0(lvl);
+    return 1 / (1 + Math.exp(-(m.theta - d - OFF[p || 3])));
+  }
+  function levelEst(m) {
+    return Math.max(1, Math.min(LEVELS + 0.99, m.theta + 0.5));
+  }
+  function confidence(m) {
+    return m.tn < 15 ? 'düşük' : m.tn < 50 ? 'orta' : 'iyi';
+  }
+
+  // ---- kelimeler
+  function toks(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[’‘`]/g, "'")
+      .replace(/[^a-z0-9'\s-]/g, ' ')
+      .split(/[\s-]+/)
+      .map(w => w.replace(/^'+|'+$/g, ''))
+      .filter(Boolean);
+  }
+  const wordKnown = w => w && w.ok >= 1 && w.miss <= w.ok;
+  const wordWeak = w => w && w.miss >= 2 && w.miss > w.ok / 2;
+  // Bir cümlede henüz bilinmeyen (doğru söylenmemiş) kelime sayısı
+  function newWords(m, en) {
+    return [...new Set(toks(en))].filter(w => !wordKnown(m.words[w])).length;
+  }
+  function hasWeak(m, en) {
+    return toks(en).some(w => wordWeak(m.words[w]));
   }
 
   const askPhase = st => ASK[Math.max(0, Math.min(5, st || 0))];
 
-  // Bir cevabı modele işle.
+  // Bir cevabı modele işle. r.text: hedef cümle, r.lvl: cümlenin seviyesi.
   // r: { ok (ilk denemede doğru), help (geri getir / atladı), lat (ms), missed: [kelime], mic (mikrofonla mı) }
   function update(m, id, p, r, today) {
     const it =
@@ -58,6 +103,25 @@
       (m.items[id] = { st: 0, n: 0, ok: 0, miss: 0, due: today, lats: [], w: {}, p3ok: 0 });
     const before = it.st;
     const good = !!r.ok && !r.help;
+    // Elo: beklenen başarıya göre yetenek ve cümle zorluğu güncellenir
+    // (doğru ve hızlı = 1, doğru ama yavaş = 0,7, yanlış = 0).
+    const pr = prob(m, id, r.lvl, p);
+    const slow = good && p === 3 && r.mic && r.lat != null && r.lat > fastMs(m);
+    const score = good ? (slow ? 0.7 : 1) : 0;
+    const ku = Math.max(0.08, 0.5 / (1 + m.tn / 15)),
+      ki = Math.max(0.05, 0.4 / (1 + (it.dn || 0) / 5));
+    if (it.d == null) it.d = d0(r.lvl);
+    m.theta += ku * (score - pr);
+    it.d -= ki * (score - pr);
+    it.dn = (it.dn || 0) + 1;
+    m.tn++;
+    // Kelimeler: doğru cümledeki her kelime "biliyor"; düşürülenler "zayıf".
+    const missedSet = new Set((r.missed || []).map(w => String(w).toLowerCase()));
+    for (const w of new Set(toks(r.text))) {
+      const k = (m.words[w] = m.words[w] || { ok: 0, miss: 0 });
+      if (good) k.ok++;
+      else if (missedSet.has(w)) k.miss++;
+    }
     it.n++;
     m.ph[p].n++;
     it.last = today;
@@ -115,14 +179,40 @@
     const hard = due
       .filter(id => m.items[id].miss > 0 && m.items[id].st < 4)
       .sort((a, b) => m.items[a].st - m.items[b].st || m.items[b].miss - m.items[a].miss);
+    // Pekiştirme: zayıf kelime ya da zorlandığın yapıyı içeren, henüz oturmamış cümleler
+    // tekrar günü gelmemiş olsa da öne alınır (aynı kelime/kalıp farklı cümlelerde).
+    const hs = hardStructSet(m, catalog);
+    const needs = id => {
+      const c = byId.get(id);
+      return !!c.en && (hasWeak(m, c.en) || hs.has(structureOf(c.en)));
+    };
     const other = due
       .filter(id => !hard.includes(id))
-      .sort((a, b) => m.items[a].due - m.items[b].due || m.items[a].st - m.items[b].st);
-    const fresh = lvl =>
-      shuffle(
-        catalog.filter(c => c.lvl === lvl && !m.items[c.id]).map(c => c.id),
-        rnd
+      .sort(
+        (a, b) =>
+          needs(b) - needs(a) || m.items[a].due - m.items[b].due || m.items[a].st - m.items[b].st
       );
+    const boost = seen
+      .filter(id => m.items[id].due > today && m.items[id].st <= 3 && m.items[id].last !== today)
+      .filter(needs)
+      .sort((a, b) => m.items[a].st - m.items[b].st);
+    // Yeni cümle seçimi: başarma ihtimali (3. aşamada) ~%60'a yakın, en fazla bir bilinmeyen
+    // kelime, zayıf kelime içeren öne. Kelime verisi azken yalnız ihtimal ve rastgelelik.
+    const wordData = Object.keys(m.words).length >= 40;
+    const fresh = lvl =>
+      catalog
+        .filter(c => c.lvl === lvl && !m.items[c.id])
+        .map(c => {
+          const pr = prob(m, c.id, c.lvl, 3);
+          let cost = Math.abs(pr - 0.6) + rnd() * 0.15;
+          if (wordData && c.en) {
+            cost += 0.25 * Math.max(0, newWords(m, c.en) - 1);
+            if (hasWeak(m, c.en)) cost -= 0.15;
+          }
+          return { id: c.id, cost };
+        })
+        .sort((a, b) => a.cost - b.cost)
+        .map(x => x.id);
     const stretchN = m.level < LEVELS && size >= 8 ? (size >= 14 ? 2 : 1) : 0;
     const out = [];
     const take = (ids, n) => {
@@ -132,6 +222,7 @@
       }
     };
     take(hard, Math.ceil(size * 0.35));
+    take(boost, Math.ceil(size * 0.5));
     take(other, Math.ceil(size * 0.6));
     take(fresh(m.level), size - stretchN);
     for (let l = m.level - 1; l >= 1 && out.length < size - stretchN; l--)
@@ -141,11 +232,62 @@
     take(hard, size);
     // Zorlandıkların başta kalsın, kalanı karışık (konular karışır, tekrar arası açılır).
     const head = out.filter(id => hard.includes(id)).slice(0, 3);
+    return order(m, head, out, rnd);
+  }
+  function order(m, head, out, rnd) {
     const tail = shuffle(
       out.filter(id => !head.includes(id)),
       rnd
     );
     return head.concat(tail).map(id => ({ id, p: askPhase(m.items[id] ? m.items[id].st : 0) }));
+  }
+
+  // Zorlandığın yapılar (açılış kalıbı): en az 2 cümlede, ortalama basamak < 2,5, cümle başına takılma ≥ 0,5.
+  function hardStructSet(m, catalog) {
+    const st = {};
+    for (const c of catalog) {
+      const x = m.items[c.id];
+      if (!x || !c.en) continue;
+      const k = structureOf(c.en);
+      const a = (st[k] = st[k] || { n: 0, sum: 0, miss: 0 });
+      a.n++;
+      a.sum += x.st;
+      a.miss += x.miss;
+    }
+    return new Set(
+      Object.keys(st).filter(
+        k => st[k].n >= 2 && st[k].sum / st[k].n < 2.5 && st[k].miss / st[k].n >= 0.5
+      )
+    );
+  }
+
+  // Odaklı çalışma (Durumum'dan): "hard" zorlandıkların, "slow" doğru ama yavaşlar,
+  // "words" zayıf kelimeleri içeren cümleler (önce görülenler, sonra seviyene uygun yeniler).
+  function focusSession(m, catalog, kind, size, rnd) {
+    const seen = catalog.filter(c => m.items[c.id]);
+    let ids = [];
+    if (kind === 'hard')
+      ids = seen
+        .filter(c => m.items[c.id].miss > 0 && m.items[c.id].st < 4)
+        .sort(
+          (a, b) => m.items[a.id].st - m.items[b.id].st || m.items[b.id].miss - m.items[a.id].miss
+        )
+        .map(c => c.id);
+    else if (kind === 'slow') ids = seen.filter(c => m.items[c.id].st === 3).map(c => c.id);
+    else if (kind === 'words') {
+      const has = c => !!c.en && hasWeak(m, c.en);
+      ids = seen
+        .filter(c => has(c) && m.items[c.id].st < 5)
+        .map(c => c.id)
+        .concat(
+          shuffle(
+            catalog.filter(c => !m.items[c.id] && c.lvl <= m.level + 1 && has(c)).map(c => c.id),
+            rnd
+          )
+        );
+    }
+    ids = ids.slice(0, size);
+    return order(m, ids.slice(0, 3), ids, rnd);
   }
 
   // ---- seviye testi: merdiven. Her basamakta aynı seviyeden 3 cümle, Türkçeden söyleme (3. aşama).
@@ -183,13 +325,28 @@
     const auto = ids.filter(id => m.items[id] && m.items[id].st >= 4).length;
     return { total: ids.length, auto, pct: ids.length ? auto / ids.length : 0 };
   }
-  // Seviyenin %80'i otomatikleşince bir üst seviye.
+  // Bir üst seviye: seviyenin %80'i otomatik ya da yetenek puanı bir üst seviyeye ulaştı (yeterli veriyle).
+  // Bir alt seviye: puan belirgin biçimde düştü. Dönen: +1, -1 ya da 0.
   function maybeLevelUp(m, catalog) {
-    if (m.level < LEVELS && levelStatus(m, catalog, m.level).pct >= 0.8) {
+    const est = levelEst(m);
+    if (
+      m.level < LEVELS &&
+      (levelStatus(m, catalog, m.level).pct >= 0.8 || (m.tn >= 30 && est >= m.level + 1))
+    ) {
       m.level++;
-      return true;
+      return 1;
     }
-    return false;
+    if (m.level > 1 && m.tn >= 30 && est < m.level - 1) {
+      m.level--;
+      return -1;
+    }
+    return 0;
+  }
+
+  // ---- yapılar: cümlenin açılış kalıbı ("can i", "i'll", "where is"…)
+  function structureOf(en) {
+    const t = toks(en);
+    return t.slice(0, t.length > 2 ? 2 : 1).join(' ');
   }
 
   // Koçun gözünden genel resim.
@@ -223,8 +380,39 @@
         (a, b) => m.items[a.id].st - m.items[b.id].st || m.items[b.id].miss - m.items[a.id].miss
       )
       .map(c => c.id);
+    const items = catalog.filter(c => m.items[c.id]);
+    const easy = items.filter(c => m.items[c.id].st >= 4).map(c => c.id);
+    const slow = items.filter(c => m.items[c.id].st === 3).map(c => c.id);
+    const known = Object.keys(m.words)
+      .filter(w => wordKnown(m.words[w]))
+      .sort();
+    const weakWords = Object.keys(m.words)
+      .filter(w => wordWeak(m.words[w]))
+      .sort((a, b) => m.words[b].miss - m.words[a].miss);
+    const st = {};
+    for (const c of items) {
+      if (!c.en) continue;
+      const k = structureOf(c.en);
+      const x = (st[k] = st[k] || { k, n: 0, sum: 0, miss: 0 });
+      x.n++;
+      x.sum += m.items[c.id].st;
+      x.miss += m.items[c.id].miss;
+    }
+    const structs = Object.values(st)
+      .filter(x => x.n >= 2)
+      .map(x => ({ k: x.k, n: x.n, avg: x.sum / x.n, miss: x.miss }));
     return {
       steps,
+      easy,
+      slow,
+      known,
+      weakWords,
+      easyStructs: structs.filter(x => x.avg >= 3.5).sort((a, b) => b.avg - a.avg),
+      hardStructs: structs
+        .filter(x => x.avg < 2.5 && x.miss / x.n >= 0.5)
+        .sort((a, b) => a.avg - b.avg),
+      level: levelEst(m),
+      conf: confidence(m),
       auto: steps[4] + steps[5],
       weakPhase: phases[0] || null,
       weakTopic: topics[0] || null,
@@ -241,8 +429,14 @@
     ensure,
     askPhase,
     fastMs,
+    prob,
+    levelEst,
+    confidence,
+    toks,
+    structureOf,
     update,
     buildSession,
+    focusSession,
     placeStart,
     placeBlock,
     levelStatus,
