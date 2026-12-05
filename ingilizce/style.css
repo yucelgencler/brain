@@ -1028,3 +1028,165 @@ a.story-box:hover {
   margin: 1.4rem 0 0;
   font-size: 0.9rem;
 }
+
+/* Hızlı konuşma */
+.flu-label {
+  margin: 1.2rem 0 0.4rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+.seg button,
+.phase {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.seg button.on,
+.phase.on {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.phases {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+.phase {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  text-align: left;
+  padding: 10px 14px;
+}
+.phase .muted {
+  grid-column: 1;
+}
+.phase .tag {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.flu-top {
+  margin-bottom: 0;
+}
+.flu-stage {
+  min-height: 52vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  padding: 8px 4px calc(96px + env(safe-area-inset-bottom));
+}
+.flu-text {
+  font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+  font-size: clamp(1.7rem, 7vw, 2.6rem);
+  line-height: 1.2;
+  margin: 0.2rem 0;
+  letter-spacing: -0.01em;
+}
+.flu-text.ok {
+  color: var(--ok);
+}
+.flu-text.tr-cue {
+  color: var(--ink);
+}
+.flu-cue {
+  color: var(--ink-2);
+  margin: 0;
+}
+.flu-gone {
+  opacity: 0;
+  animation: fluOut 0.45s ease-out;
+}
+.flu-in {
+  animation: fluIn 0.35s ease-out;
+}
+@keyframes fluIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fluOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.flu-bar {
+  width: min(260px, 70%);
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.flu-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: fluBar linear forwards;
+}
+@keyframes fluBar {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.big-tag {
+  font-size: 1.05rem;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.flu-actions {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.flu-actions .btn {
+  min-height: 56px;
+  font-size: 1.1rem;
+}
+.flu-actions .btn:disabled {
+  opacity: 0.4;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flu-in,
+  .flu-gone {
+    animation: none;
+  }
+  .flu-bar i {
+    animation-name: none;
+  }
+}
+.mic-switch {
+  justify-content: center;
+  margin: 0.8rem 0 0.2rem;
+}

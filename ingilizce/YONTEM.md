@@ -66,6 +66,7 @@ Hikâye tek başına kalıcılık sağlamaz, kart da tek başına gerçek konuş
 ## Araç yol haritası
 
 Yapılanlar:
+- ✓ **Hızlı konuşma (akıcılık ısınması):** Bildiğin cümleleri hızlı çıkarmak için 4 aşama: 1 Isın (dinle, aynen söyle) → 2 Hatırla (cümle birkaç saniye görünür, kaybolur, bakmadan söyle) → 3 Çıkar (Türkçesinden söyle) → 4 Değiştir ("she ile", "olumsuz", "geçmiş"). 4 günlük konu × 12 cümle. Cevaba başlama süresi ölçülür; doğruluk %80+ ve kendi ilk turundan belirgin hızlıysa bir üst aşama önerilir. Ana sayfada günün ilk adımı; telefona göre tasarlandı.
 - ✓ **Sade yapı:** Ana sayfa yalnız "Bugün" planı: tekrar → Yolculuk → dinleme → Kalıp avı; sıradaki adım parlar. Sabit diyaloglu rol yapma ve sahne bazında çalışma kaldırıldı (yerini Yolculuk aldı); sahneler "Bütün kalıplar" sayfasında göz atmak için duruyor. Claude ile canlı prova Yolculuk bölüm sonunda.
 - ✓ Seviye ölçümü (dinleme, cevap verme, cümle kurma; cevap süresi). Aylık tekrar.
 - ✓ Her alıştırma sesli ya da yazılı cevapla biter; şık yalnız ilk yoklamada.

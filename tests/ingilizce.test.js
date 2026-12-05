@@ -6,6 +6,7 @@ const R = require('../ingilizce/srs.js');
 const O = require('../ingilizce/olcum.js');
 const Y = require('../ingilizce/yolculuk.js');
 const HU = require('../ingilizce/kalip.js');
+const FL = require('../ingilizce/akicilik.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -354,6 +355,37 @@ test('Kalıp avı: örnekler temiz, sık hatalar yakalanır', () => {
   ]);
   assert.ok(/1\. Can I have a water\?\s+\(not sure\)/.test(pr), 'emin olunmayan ilk sırada');
   assert.ok(/do NOT give the correct sentence/.test(pr));
+});
+
+test('Hızlı konuşma: cümleler, dönüşümler, aşama önerisi', () => {
+  const ids = new Set();
+  for (const t of FL.TOPICS) {
+    assert.ok(t.items.length >= 10, t.key);
+    for (const it of t.items) {
+      assert.ok(!ids.has(it.id), it.id);
+      ids.add(it.id);
+      assert.ok(it.en && it.tr && it.tf.length === 2, it.en);
+      for (const x of it.tf) assert.ok(x.cmd && x.en && x.en !== it.en, it.en + ' → ' + x.en);
+      assert.ok(R.best([it.en], it.en).score === 1);
+    }
+    for (let p = 1; p <= 4; p++) {
+      const r = FL.round(t, p, R.rng(p), 3);
+      assert.strictEqual(r.length, t.items.length);
+      assert.strictEqual(new Set(r.map(x => x.id)).size, r.length);
+      if (p === 4) assert.ok(r.every(x => x.cmd && x.target !== x.show));
+      else assert.ok(r.every(x => x.target === x.show));
+    }
+  }
+  assert.ok(FL.showMs('I get up at seven.') < FL.showMs('What are you going to do this weekend?'));
+  const h = [];
+  assert.strictEqual(FL.suggest(h, 'want'), 1);
+  h.push({ topic: 'want', phase: 1, n: 12, ok: 8, lat: 3000 });
+  assert.strictEqual(FL.suggest(h, 'want'), 1, 'doğruluk %80 altında');
+  h.push({ topic: 'want', phase: 1, n: 12, ok: 11, lat: 2000 });
+  assert.strictEqual(FL.suggest(h, 'want'), 2, 'doğru ve ilk turdan %25+ hızlı');
+  h.push({ topic: 'want', phase: 2, n: 12, ok: 12, lat: 2800 });
+  assert.strictEqual(FL.suggest(h, 'want'), 2, 'ilk tur kendisiyle kıyaslanamaz');
+  assert.strictEqual(FL.suggest(h, 'plan'), 1);
 });
 
 console.log(`\n${passed} test geçti.`);

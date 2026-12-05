@@ -32,7 +32,8 @@
       tests: r.tests || [],
       story: r.story || {},
       hunt: r.hunt || [],
-      listened: r.listened || {}
+      listened: r.listened || {},
+      flu: r.flu || {}
     };
   }
   function load() {
@@ -267,6 +268,7 @@
     if (a === 'yol') return b != null && b !== '' ? { name: 'episode', i: +b } : { name: 'story' };
     if (a === 'av') return { name: 'hunt' };
     if (a === 'liste') return { name: 'list' };
+    if (a === 'hiz') return { name: 'flu' };
     if (a === 'yerlestir' && b != null) return { name: 'session', key: 'yol:' + b };
     return { name: 'home' };
   }
@@ -275,7 +277,7 @@
   let T = null, // tur
     E = null; // o anki alıştırma
   window.addEventListener('hashchange', () => {
-    T = E = Q = Y = null;
+    T = E = Q = Y = F = null;
     if (route().name !== 'hunt') H = null;
     MIC.stop();
     if (TTS.ok) speechSynthesis.cancel();
@@ -294,6 +296,7 @@
     if (r.name === 'story') return renderStoryList();
     if (r.name === 'hunt') return renderHunt();
     if (r.name === 'list') return renderList();
+    if (r.name === 'flu') return renderFlu();
     if (r.name === 'episode') return renderEpisode(r.i);
     return renderHome();
   }
@@ -330,6 +333,14 @@
         btn: 'Ölç',
         done: false
       });
+    const fluToday = (S.flu.hist || []).some(x => x.day === t);
+    steps.push({
+      title: 'Hızlı konuşma · ısınma',
+      meta: 'Bildiğin cümleleri hızlı çıkar · 3–4 dk',
+      href: '#hiz',
+      btn: 'Başla',
+      done: fluToday
+    });
     steps.push(
       n
         ? {
@@ -1600,6 +1611,341 @@
       });
     mic('model', 'mic-model');
     mic('make', 'mic');
+  }
+
+  // ---------------- Hızlı konuşma (akıcılık)
+  const FL = window.YI_FLU;
+  let F = null; // tur durumu
+  const fluHist = () => S.flu.hist || (S.flu.hist = []);
+  const secs1 = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' sn';
+
+  function renderFluSetup() {
+    const sel = S.flu.sel || { topic: FL.TOPICS[0].key, phase: 0 };
+    const topic = FL.TOPICS.find(t => t.key === sel.topic) || FL.TOPICS[0];
+    const sug = FL.suggest(fluHist(), topic.key);
+    const phase = sel.phase || sug;
+    const h = fluHist().filter(x => x.topic === topic.key && x.phase === phase);
+    const trend = h.length
+      ? `<p class="muted small center">${esc(topic.title)} · ${phase}. aşama: ${h.length} tur${h[0].lat != null && h[h.length - 1].lat != null ? ` · ilk ${secs1(h[0].lat)} → son ${secs1(h[h.length - 1].lat)}` : ''}</p>`
+      : '';
+    $app.innerHTML = `
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
+      <h1>Hızlı konuşma</h1>
+      <p class="muted">Bildiğin cümleleri hızlı ve kolay çıkarmak için. Bir tur 12 cümle, 3–4 dakika. Sesli söyle.</p>
+      <p class="flu-label">Konu</p>
+      <div class="seg">${FL.TOPICS.map(t => `<button class="${t.key === topic.key ? 'on' : ''}" data-ft="${t.key}">${esc(t.title)}</button>`).join('')}</div>
+      <p class="flu-label">Aşama</p>
+      <div class="phases">${FL.PHASES.map(
+        p => `<button class="phase ${p.n === phase ? 'on' : ''}" data-fp="${p.n}">
+          <b>${p.n} · ${p.name}</b><span class="muted small">${p.how}</span>${p.n === sug ? '<span class="tag">önerilen</span>' : ''}
+        </button>`
+      ).join('')}</div>
+      ${trend}
+      <button class="btn big primary glow" data-fgo>Başla</button>
+      ${
+        MIC.ok
+          ? `<label class="switch mic-switch"><input type="checkbox" id="fMic" ${S.settings.mic ? 'checked' : ''} /> 🎤 Sesimi mikrofondan alıp kontrol et</label>
+             <p class="muted small center">${S.settings.mic ? 'Cümle kaybolunca dinlemeye başlar; doğruysa kendiliğinden geçer, cevaba başlama süreni ölçer.' : 'Kapalıyken sesli söyleyip “Söyledim”e basarsın, doğru mu kendin işaretlersin.'}</p>`
+          : '<p class="muted small center">Bu tarayıcı konuşmayı tanımıyor (telefonda Chrome ya da Safari tanır). Sesli söyleyip “Söyledim”e basarsın.</p>'
+      }`;
+    $app.querySelectorAll('[data-ft]').forEach(
+      b =>
+        (b.onclick = () => {
+          S.flu.sel = { topic: b.dataset.ft, phase: 0 };
+          save();
+          render();
+        })
+    );
+    $app.querySelectorAll('[data-fp]').forEach(
+      b =>
+        (b.onclick = () => {
+          S.flu.sel = { topic: topic.key, phase: +b.dataset.fp };
+          save();
+          render();
+        })
+    );
+    const fm = document.getElementById('fMic');
+    if (fm)
+      fm.onchange = e => {
+        S.settings.mic = e.target.checked;
+        save();
+        render();
+      };
+    $app.querySelector('[data-fgo]').onclick = () => {
+      F = {
+        topic,
+        phase,
+        items: FL.round(topic, phase, rnd, today()),
+        i: 0,
+        res: [],
+        started: false
+      };
+      render();
+    };
+  }
+
+  function fluStart() {
+    const it = F.items[F.i];
+    Object.assign(F, {
+      stage: 'show',
+      help: false,
+      heard: null,
+      t0: 0,
+      lat: null,
+      msg: '',
+      ok: null,
+      seq: (F.seq || 0) + 1
+    });
+    const seq = F.seq;
+    const alive = () => F && F.seq === seq;
+    render();
+    if (F.phase === 1) TTS.say(it.show, false, () => alive() && fluCue());
+    else if (F.phase === 2) {
+      const t = performance.now();
+      TTS.say(it.show, false, () => {
+        if (!alive()) return;
+        const left = Math.max(500, FL.showMs(it.show) - (performance.now() - t));
+        setTimeout(() => alive() && F.stage === 'show' && fluCue(), left);
+      });
+    } else setTimeout(() => alive() && fluCue(), 400);
+  }
+
+  // İpucu bitti: süre başlar; mikrofon açıksa dinlemeye geçer.
+  function fluCue() {
+    F.t0 = performance.now();
+    F.stage = F.phase === 2 ? 'hidden' : 'wait';
+    if (micOn()) fluListen();
+    else render();
+  }
+
+  function fluListen() {
+    const seq = F.seq;
+    F.listening = true;
+    F.msg = '';
+    MIC.listen(
+      (err, alts) => {
+        if (!F || F.seq !== seq) return;
+        F.listening = false;
+        if (err) {
+          F.msg =
+            err === 'no-speech'
+              ? 'Ses gelmedi. 🎤 ile tekrar dene.'
+              : MICERR[err] || 'Olmadı, bir daha dene.';
+          return render();
+        }
+        const it = F.items[F.i];
+        F.heard = R.best(alts, it.target);
+        F.ok = F.heard.score >= 0.8;
+        fluReveal();
+      },
+      ts => {
+        if (F && F.seq === seq && F.lat == null) F.lat = ts - F.t0;
+      }
+    );
+    render();
+  }
+
+  function fluReveal() {
+    const it = F.items[F.i];
+    F.stage = 'result';
+    render();
+    if (F.ok && !F.help) {
+      const seq = F.seq;
+      setTimeout(() => F && F.seq === seq && fluNext(), 900);
+    } else TTS.say(it.target);
+  }
+
+  function fluNext(markOk) {
+    const it = F.items[F.i];
+    const ok = markOk != null ? markOk : !!F.ok;
+    F.res.push({ id: it.id, ok: ok && !F.help, lat: F.help ? null : F.lat });
+    MIC.stop();
+    F.i++;
+    if (F.i >= F.items.length) return fluEnd();
+    fluStart();
+  }
+
+  function fluEnd() {
+    const n = F.res.length,
+      ok = F.res.filter(r => r.ok).length,
+      lat = FL.median(F.res.filter(r => r.ok).map(r => r.lat));
+    const h = fluHist();
+    const prev = h.filter(x => x.topic === F.topic.key && x.phase === F.phase);
+    h.push({
+      day: today(),
+      topic: F.topic.key,
+      phase: F.phase,
+      n,
+      ok,
+      lat: lat == null ? null : Math.round(lat),
+      mode: micOn() ? 'mic' : 'self'
+    });
+    if (h.length > 300) h.splice(0, h.length - 300);
+    S.streak = R.streak(S.streak, today());
+    save();
+    F.end = {
+      n,
+      ok,
+      lat,
+      first: prev.length ? prev[0].lat : null,
+      sug: FL.suggest(h, F.topic.key)
+    };
+    F.stage = 'end';
+    render();
+  }
+
+  function renderFlu() {
+    if (!F) return renderFluSetup();
+    if (!F.started) {
+      F.started = true;
+      return fluStart();
+    }
+    const P = FL.PHASES[F.phase - 1];
+    if (F.stage === 'end') {
+      const e = F.end;
+      const up = e.sug > F.phase;
+      $app.innerHTML = `
+        <header class="top"><a class="btn ghost" href="#" >← Ana sayfa</a></header>
+        <section class="card done">
+          <p class="big">Tur bitti</p>
+          <p><b>${e.ok}/${e.n}</b> cümle doğru ve yardımsız${e.lat != null ? ` · cevaba başlama ortalaması <b>${secs1(e.lat)}</b>` : ''}</p>
+          ${e.first != null && e.lat != null ? `<p class="muted">Bu aşamadaki ilk turun: ${secs1(e.first)}${e.lat < e.first ? ' · hızlanıyorsun' : ''}</p>` : '<p class="muted">İlk tur; sonrakiler bununla karşılaştırılacak.</p>'}
+          ${up ? `<p class="verdict ok">Bu aşama oturuyor. Sıradaki: ${e.sug}. aşama · ${FL.PHASES[e.sug - 1].name}</p>` : ''}
+          <div class="actions center">
+            ${up ? `<button class="btn primary glow" data-fnext="${e.sug}">${e.sug}. aşamaya geç</button>` : ''}
+            <button class="btn ${up ? '' : 'primary glow'}" data-fagain>Bir tur daha</button>
+            <a class="btn ghost" href="#">Ana sayfa</a>
+          </div>
+        </section>`;
+      const again = $app.querySelector('[data-fagain]');
+      again.onclick = () => {
+        F = {
+          topic: F.topic,
+          phase: F.phase,
+          items: FL.round(F.topic, F.phase, rnd, today() + 1),
+          i: 0,
+          res: [],
+          started: false
+        };
+        render();
+      };
+      const nx = $app.querySelector('[data-fnext]');
+      if (nx)
+        nx.onclick = () => {
+          const p = +nx.dataset.fnext;
+          S.flu.sel = { topic: F.topic.key, phase: p };
+          save();
+          F = {
+            topic: F.topic,
+            phase: p,
+            items: FL.round(F.topic, p, rnd, today()),
+            i: 0,
+            res: [],
+            started: false
+          };
+          render();
+        };
+      return;
+    }
+    const it = F.items[F.i];
+    const res = F.stage === 'result';
+    const selfCheck = res && F.ok == null; // mikrofonsuz: kendin işaretle
+    let stage;
+    if (res)
+      stage = `${F.phase >= 3 ? `<p class="flu-cue">${esc(F.phase === 3 ? it.tr : it.show)}${F.phase === 4 ? ` <span class="tag">${esc(it.cmd)}</span>` : ''}</p>` : ''}
+        <p class="flu-text ${F.ok ? 'ok' : ''}">${esc(it.target)}</p>
+        ${F.heard && !F.ok ? `<p class="diff">${diffHtml(F.heard)}</p>` : ''}
+        ${F.ok && !F.help ? '<p class="verdict ok">✓</p>' : ''}`;
+    else if (F.phase === 1)
+      stage = `<p class="flu-text flu-in">${esc(it.show)}</p><p class="muted small">${F.stage === 'show' ? 'Dinle…' : 'Şimdi sen söyle'}</p>`;
+    else if (F.phase === 2)
+      stage =
+        F.stage === 'show'
+          ? `<p class="flu-text flu-in">${esc(it.show)}</p><div class="flu-bar"><i style="animation-duration:${FL.showMs(it.show)}ms"></i></div>`
+          : `<p class="flu-text flu-gone" aria-hidden="true">${esc(it.show)}</p><p class="muted">Şimdi bakmadan söyle</p>`;
+    else if (F.phase === 3)
+      stage = `<p class="flu-text flu-in tr-cue">${esc(it.tr)}</p><p class="muted small">İngilizce söyle</p>`;
+    else
+      stage = `<p class="flu-text flu-in">${esc(it.show)}</p><p class="flu-cmd flu-in"><span class="tag big-tag">${esc(it.cmd)}</span></p><p class="muted small">Değiştirip söyle</p>`;
+    const listen =
+      res || F.phase === 1
+        ? `<div class="actions center">${play(it.target, 'Dinle')}${playSlow(it.target)}</div>`
+        : '';
+    const status = F.listening
+      ? '<p class="listen-now">🎙 Dinliyorum…</p>'
+      : F.msg
+        ? `<p class="msg">${esc(F.msg)}</p>`
+        : '';
+    let bar;
+    if (selfCheck)
+      bar = `<button class="btn bad" data-fx="no">✗ Değil</button><button class="btn primary" data-fx="yes">✓ Doğru</button>`;
+    else if (res)
+      bar = `<button class="btn" data-fx="back">↺ Bir daha</button><button class="btn primary" data-fx="next">Sonraki →</button>`;
+    else {
+      const canSay = F.stage !== 'show';
+      bar = `<button class="btn" data-fx="back">↺ Geri getir</button>${
+        micOn()
+          ? F.listening
+            ? `<button class="btn" data-fx="skip">Sonraki →</button>`
+            : `<button class="btn primary" data-fx="mic" ${canSay ? '' : 'disabled'}>🎤 Söyle</button>`
+          : `<button class="btn primary" data-fx="said" ${canSay ? '' : 'disabled'}>Söyledim</button>`
+      }`;
+    }
+    $app.innerHTML = `
+      <header class="top flu-top"><button class="btn ghost" data-fx="quit" aria-label="Turu bırak">✕</button>
+        <span class="muted small">${P.n} · ${P.name} · ${F.i + 1}/${F.items.length}</span></header>
+      <section class="flu-stage" aria-live="polite">${stage}${status}${listen}</section>
+      <div class="flu-actions">${bar}</div>`;
+    const q = a => $app.querySelector(`[data-fx="${a}"]`);
+    const on = (a, f) => q(a) && (q(a).onclick = f);
+    on('quit', () => {
+      MIC.stop();
+      F = null;
+      render();
+    });
+    on('next', () => fluNext());
+    on('skip', () => {
+      F.help = true;
+      fluNext(false);
+    });
+    on('yes', () => fluNext(true));
+    on('no', () => fluNext(false));
+    on('mic', () => fluListen());
+    on('said', () => {
+      F.lat = performance.now() - F.t0;
+      if (F.phase === 1) return fluNext(true); // ısınmada tekrar etmek yeter, işaretleme yok
+      F.ok = null;
+      F.stage = 'result';
+      render();
+      TTS.say(it.target);
+    });
+    on('back', () => {
+      // Geri getir: yardım sayılır (o cümle bu turda "yardımlı" kaydedilir), ceza yok.
+      F.help = true;
+      MIC.stop();
+      if (F.stage === 'result') {
+        F.stage = 'wait';
+        F.heard = null;
+        F.ok = null;
+        F.t0 = performance.now();
+        render();
+        return;
+      }
+      if (F.phase <= 2) {
+        F.stage = 'show';
+        render();
+        const seq = F.seq;
+        TTS.say(it.show, false, () => {
+          if (F && F.seq === seq)
+            setTimeout(() => F && F.seq === seq && fluCue(), F.phase === 2 ? 800 : 0);
+        });
+      } else {
+        F.stage = 'result';
+        F.ok = false;
+        render();
+        TTS.say(it.target);
+      }
+    });
   }
 
   // ---------------- seviye ölçümü
