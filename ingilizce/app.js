@@ -1,6 +1,6 @@
 // Hızlı konuşma — bildiğin İngilizce cümleleri hızlı ve kolay çıkarmak.
 // Cümle gelir, söylersin; mikrofon dinler: yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin.
-// Sayfalar: ana sayfa (konu seç, kaldığın yer) · #tur (alıştırma) · #k/<konu> (aşamalar, cümleler)
+// Sayfalar: ana sayfa (seviye testi / bugünkü antrenman, kaldığın yer) · #tur (alıştırma) · #durum
 //           #ayar
 (function () {
   'use strict';
@@ -77,7 +77,6 @@
   const FS_NAME = { 1: 'Normal', 1.3: 'Büyük', 1.6: 'Çok büyük' };
   const applyFs = () => document.documentElement.style.setProperty('--fs', S.settings.fs || 1);
   applyFs();
-  const hist = () => S.flu.hist;
 
   // ---------------- Eller serbest: ekrana bakmadan, dokunmadan (araba, koşu bandı)
   // İpuçları sesli, sonuç kısa bir tonla; kırmızıda doğrusu okunur, 3 denemeden sonra kendiliğinden geçer;
@@ -212,6 +211,7 @@
         handles.forEach(h => h && h.remove && h.remove());
         NSR.stop().catch(() => {});
         this.busy = false;
+        this.endedAt = performance.now();
         done(err, alts);
       };
       this.cut = () => finish(last ? null : 'no-speech', last);
@@ -232,6 +232,10 @@
           if (p.speechRecognition !== 'granted') p = await NSR.requestPermissions();
           if (p.speechRecognition !== 'granted') return finish('not-allowed');
           await NTTS.stop().catch(() => {});
+          // Önceki dinleme telefonda tam kapanmadan yenisi açılmasın (yarış durumu).
+          const gap = 400 - (performance.now() - (this.endedAt || 0));
+          if (gap > 0) await new Promise(res => setTimeout(res, gap));
+          if (fired) return;
           handles.push(await NSR.addListener('partialResults', onPartial));
           capT = setTimeout(() => finish(last ? null : 'no-speech', last), 8000);
           NSR.start({ language: 'en-US', maxResults: 5, partialResults: true, popup: false }).catch(
@@ -314,22 +318,11 @@
   const diffHtml = m =>
     m.words.map(x => `<span class="${x.ok ? 'w-ok' : 'w-miss'}">${esc(x.w)}</span>`).join(' ');
 
-  // Konunun durumu: önerilen aşama, tur sayısı, son tur
-  function topicState(t) {
-    const h = hist().filter(x => x.topic === t.key);
-    return {
-      sug: FL.suggest(hist(), t.key),
-      rounds: h.length,
-      last: h.length ? h[h.length - 1] : null
-    };
-  }
-
   // ---------------- yönlendirme
   function route() {
     const h = location.hash.replace(/^#/, '');
     const [a, b] = h.split('/');
     if (a === 'tur') return { name: 'run' };
-    if (a === 'k' && topicOf(b)) return { name: 'topic', key: b };
     if (a === 'ayar') return { name: 'settings' };
     if (a === 'durum') return { name: 'status' };
     return { name: 'home' };
@@ -349,23 +342,11 @@
     const r = route();
     document.body.dataset.view = r.name;
     if (r.name === 'run') return renderRun();
-    if (r.name === 'topic') return renderTopic(topicOf(r.key));
     if (r.name === 'settings') return renderSettings();
     if (r.name === 'status') return renderStatus();
     return renderHome();
   }
 
-  // Bir tur başlat: konu + aşama (aşama verilmezse önerilen)
-  function begin(topicKey, phase) {
-    const t = topicOf(topicKey);
-    const p = phase || topicState(t).sug;
-    S.flu.sel = { topic: t.key, phase: p };
-    S.flu.resume = null;
-    save();
-    F = newRound(t, p);
-    if (location.hash === '#tur') render();
-    else location.hash = 'tur';
-  }
   function newRound(t, p, items, i, res, mode) {
     return {
       mode: mode || 'topic',
@@ -414,29 +395,11 @@
   }
 
   // ---------------- ana sayfa: koç
-  function topicCards() {
-    return FL.TOPICS.map(t => {
-      const s = topicState(t);
-      const dots = [1, 2, 3, 4]
-        .map(p => `<i class="${p < s.sug ? 'on' : p === s.sug && s.rounds ? 'cur' : ''}"></i>`)
-        .join('');
-      const meta = s.rounds
-        ? `${s.sug}. aşama${s.last && s.last.lat != null ? ` · son ${secs(s.last.lat)}` : ''}`
-        : 'Serbest';
-      return `<a class="tcard" href="#k/${t.key}">
-          <span class="tcard-e" aria-hidden="true">${t.emoji}</span>
-          <span class="tcard-t">${esc(t.title)}</span>
-          <span class="dots4" aria-label="${s.sug}. aşamada">${dots}</span>
-          <span class="tcard-m">${meta}</span>
-        </a>`;
-    }).join('');
-  }
-
   function renderHome() {
     const m = S.coach;
     const r = S.flu.resume;
     const st = S.streak.last >= today() - 1 && S.streak.n > 0 ? S.streak.n : 0;
-    const head = r && (r.mode === 'coach' ? COACH_T : topicOf(r.topic));
+    const head = r && r.mode === 'coach' ? COACH_T : null;
     const resume = head
       ? `<section class="card resume">
           <p class="muted small">Kaldığın yer</p>
@@ -479,7 +442,6 @@
           : ''
       }
       ${micOn() ? '' : `<p class="muted small center">${MIC.ok ? '🎤 Mikrofonla kontrol kapalı · <a href="#ayar">Aç</a>' : 'Bu tarayıcı konuşmayı tanımıyor; telefonda Chrome ya da Safari tanır.'}</p>`}
-      <details class="free"><summary>Serbest çalış: konu seç</summary><div class="tgrid">${topicCards()}</div></details>
       ${st ? `<p class="muted small center">🔥 ${st} gün üst üste</p>` : ''}
       <nav class="foot" aria-label="Diğer"><a href="#durum">Durumum</a><a href="#ayar">Ayarlar</a></nav>`;
     $app
@@ -559,35 +521,6 @@
       .forEach(b => (b.onclick = () => (b.dataset.go === 'place' ? beginPlace() : beginCoach())));
   }
 
-  // ---------------- konu: aşamalar ve cümleler
-  function renderTopic(t) {
-    const s = topicState(t);
-    const rows = FL.PHASES.map(p => {
-      const h = hist().filter(x => x.topic === t.key && x.phase === p.n);
-      const last = h[h.length - 1];
-      const info = h.length
-        ? `${h.length} tur · son ${last.ok}/${last.n}${last.lat != null ? ` · ${secs(last.lat)}` : ''}${h.length > 1 && h[0].lat != null && last.lat != null ? ` (ilk ${secs(h[0].lat)})` : ''}`
-        : p.how;
-      return `<button class="phase ${p.n === s.sug ? 'on' : ''}" data-ph="${p.n}">
-          <b>${p.n < s.sug ? '✓ ' : ''}${p.n} · ${p.name}</b>
-          <span class="muted small">${esc(info)}</span>
-          ${p.n === s.sug ? '<span class="tag">önerilen</span>' : ''}
-        </button>`;
-    }).join('');
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
-      <h1><span aria-hidden="true">${t.emoji}</span> ${esc(t.title)}</h1>
-      <button class="btn big primary glow" data-ph="${s.sug}">Başla · ${s.sug}. aşama, ${FL.PHASES[s.sug - 1].name}</button>
-      <h2>Aşamalar</h2>
-      <div class="phases">${rows}</div>
-      <details class="card sentences"><summary>Bu konudaki cümleler (dinle)</summary>
-        <ul class="slist">${t.items.map(it => `<li>${play(it.en)}<span><span class="en">${esc(it.en)}</span><br><span class="muted small">${esc(it.tr)}</span></span></li>`).join('')}</ul>
-      </details>`;
-    $app
-      .querySelectorAll('[data-ph]')
-      .forEach(b => (b.onclick = () => begin(t.key, +b.dataset.ph)));
-  }
-
   // ---------------- tur
   // Kaldığın yer her cümleden sonra kaydedilir; sayfa kapansa da "Devam et" ile sürer.
   function saveResume() {
@@ -614,18 +547,13 @@
           if (x && re) x.retry = true;
           return x;
         });
-        const head = r.mode === 'coach' ? COACH_T : topicOf(r.topic);
+        const head = r.mode === 'coach' ? COACH_T : null;
         if (head && items.every(Boolean) && r.i < items.length)
           F = newRound(head, items[r.i].p, items, r.i, r.res, r.mode);
       }
       if (!F) {
-        const sel = S.flu.sel;
-        if (!sel || !topicOf(sel.topic)) {
-          location.replace('#');
-          return;
-        }
-        const t2 = topicOf(sel.topic);
-        F = newRound(t2, sel.phase || topicState(t2).sug);
+        location.replace('#');
+        return;
       }
     }
     if (F.stage === 'end') return renderEnd();
@@ -706,6 +634,14 @@
         if (!F || F.seq !== seq) return;
         F.listening = false;
         if (err) {
+          if (err === 'no-speech' && F.mode === 'place' && !F.paused) {
+            F.help = true;
+            F.ok = false;
+            F.stage = 'result';
+            F.msg = 'Cevap gelmedi; sıradakine geçiyorum.';
+            draw();
+            return setTimeout(() => F && F.seq === seq && next(false), 2200);
+          }
           if (err === 'no-speech' && hands() && !F.paused) {
             F.quiet++;
             if (F.quiet < 2) return listen();
@@ -721,7 +657,8 @@
         }
         const it = F.items[F.i];
         F.heard = R.best(alts, it.target);
-        F.ok = F.heard.score >= 0.8;
+        // Seviye testi ne söyleyebildiğini ölçer: aynı anlamdaki yaygın söyleyişler de doğru sayılır.
+        F.ok = F.heard.score >= 0.8 || (F.mode === 'place' && R.looseOk(alts, it.target));
         F.tries++;
         if (F.firstOk == null) {
           F.firstOk = F.ok;
@@ -745,6 +682,7 @@
     draw();
     if (hands()) tone(F.ok);
     if (F.ok) return setTimeout(() => F && F.seq === seq && next(), F.tries > 1 ? 1200 : 900);
+    if (F.mode === 'place') return setTimeout(() => F && F.seq === seq && next(), 2200);
     setTimeout(
       () =>
         F &&
@@ -806,48 +744,7 @@
   }
 
   function finish() {
-    if (F.mode === 'coach') return finishCoach();
-    const n = F.res.length,
-      ok = F.res.filter(r => r.ok).length,
-      lat = FL.median(F.res.filter(r => r.ok).map(r => r.lat));
-    const prev = hist().filter(x => x.topic === F.topic.key && x.phase === F.phase);
-    hist().push({
-      day: today(),
-      topic: F.topic.key,
-      phase: F.phase,
-      n,
-      ok,
-      lat: lat == null ? null : Math.round(lat),
-      mode: micOn() ? 'mic' : 'self'
-    });
-    if (hist().length > 300) hist().splice(0, hist().length - 300);
-    S.flu.resume = null;
-    S.streak = R.streak(S.streak, today());
-    save();
-    F.end = {
-      n,
-      ok,
-      lat,
-      first: prev.length ? prev[0].lat : null,
-      sug: FL.suggest(hist(), F.topic.key)
-    };
-    F.stage = 'end';
-    renderEnd();
-    if (hands()) {
-      const t = F.topic,
-        p = F.end.sug > F.phase ? F.end.sug : F.phase,
-        seq = F.seq;
-      TTS.say(
-        `Tur bitti. ${n} cümleden ${ok} tanesi ilk seferde doğru.${p > F.phase ? ' Sıradaki aşamaya geçiyoruz.' : ''} Yeni tur beş saniye sonra başlıyor.`,
-        false,
-        () =>
-          setTimeout(
-            () => F && F.seq === seq && F.stage === 'end' && !F.paused && begin(t.key, p),
-            5000
-          ),
-        'tr'
-      );
-    }
+    return finishCoach();
   }
 
   // ---- koç antrenmanı sonu: ne kazandın, nerede takıldın, yarın ne gelecek
@@ -910,36 +807,8 @@
   }
 
   function renderEnd() {
-    if (F.mode === 'coach') return renderCoachEnd();
     if (F.mode === 'place') return renderPlaceEnd();
-    const e = F.end;
-    const up = e.sug > F.phase;
-    const t = F.topic,
-      p = F.phase;
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Konular</a></header>
-      <section class="card done">
-        <p class="big">Tur bitti</p>
-        <p><b>${e.ok}/${e.n}</b> cümle ilk denemede doğru${e.lat != null ? ` · cevaba başlama ortalaması <b>${secs(e.lat)}</b>` : ''}</p>
-        ${e.first != null && e.lat != null ? `<p class="muted">Bu aşamadaki ilk turun: ${secs(e.first)}${e.lat < e.first ? ' · hızlanıyorsun' : ''}</p>` : '<p class="muted">Bu aşamada ilk turun; sonrakiler bununla karşılaştırılacak.</p>'}
-        ${up ? `<p class="verdict ok">Bu aşama oturuyor. Sıradaki: ${e.sug}. aşama · ${FL.PHASES[e.sug - 1].name}</p>` : ''}
-        <div class="actions center">
-          ${up ? `<button class="btn primary glow" data-e="up">${e.sug}. aşamaya geç</button>` : ''}
-          <button class="btn ${up ? '' : 'primary glow'}" data-e="again">Bir tur daha</button>
-          ${hands() ? '<button class="btn" data-e="stop">⏸ Yeni turu başlatma</button>' : ''}
-          <a class="btn ghost" href="#">Başka konu</a>
-        </div>
-      </section>`;
-    $app.querySelector('[data-e="again"]').onclick = () => begin(t.key, p);
-    const stop = $app.querySelector('[data-e="stop"]');
-    if (stop)
-      stop.onclick = () => {
-        F.paused = true;
-        TTS.cancel();
-        stop.remove();
-      };
-    const u = $app.querySelector('[data-e="up"]');
-    if (u) u.onclick = () => begin(t.key, e.sug);
+    return renderCoachEnd();
   }
 
   function renderCoachEnd() {
@@ -1041,7 +910,7 @@
       bar = `<button class="btn" data-fx="back">↺ Bir daha</button><button class="btn primary" data-fx="next">Sonraki →</button>`;
     else {
       const canSay = F.stage !== 'show';
-      bar = `<button class="btn" data-fx="back">↺ Geri getir</button>${
+      bar = `<button class="btn" data-fx="back">${F.mode === 'place' ? 'Bilmiyorum' : '↺ Geri getir'}</button>${
         micOn()
           ? F.listening
             ? `<button class="btn" data-fx="skip">Sonraki →</button>`
@@ -1094,6 +963,15 @@
       TTS.say(it.target);
     });
     on('back', () => {
+      // Seviye testinde "Bilmiyorum": doğrusu kısaca gösterilir, sıradakine geçilir.
+      if (F.mode === 'place') {
+        const seq = ++F.seq;
+        MIC.stop();
+        Object.assign(F, { help: true, ok: false, stage: 'result', listening: false, msg: '' });
+        draw();
+        TTS.say(it.target);
+        return setTimeout(() => F && F.seq === seq && next(false), 2200);
+      }
       // Geri getir: yardım sayılır (o cümle bu turda "yardımlı" kaydedilir), ceza yok.
       F.help = true;
       if (F.stage === 'result' && micOn()) {

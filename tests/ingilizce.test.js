@@ -167,26 +167,29 @@ test('koç: bugünkü antrenman — önce zorlandıkların, sonra tekrar, yeni, 
   assert.ok(s.every(x => x.p === C.askPhase(m.items[x.id] ? m.items[x.id].st : 0)));
 });
 
-test('koç: seviye testi merdiveni', () => {
+test('koç: seviye testi merdiveni (1. seviyeden başlar)', () => {
   const ok = { ok: true, fast: true },
     no = { ok: false, fast: false };
   let st = C.placeStart();
-  assert.strictEqual(st.lvl, 2);
-  st = C.placeBlock(st, [ok, ok, no]); // 2 geçti → 3
+  assert.strictEqual(st.lvl, 1);
+  st = C.placeBlock(st, [ok, ok, no]); // 1 geçti → 2
+  st = C.placeBlock(st, [ok, ok, ok]); // 2 geçti → 3
   assert.strictEqual(st.lvl, 3);
   st = C.placeBlock(st, [ok, no, no]); // 3 kaldı, 2 geçmişti → sonuç 2
   assert.deepStrictEqual([st.done, st.result], [true, 2]);
-  st = C.placeBlock(C.placeStart(), [no, no, no]); // 2 kaldı → 1
-  st = C.placeBlock(st, [no, ok, no]); // 1 de kaldı → sonuç 1
+  st = C.placeBlock(C.placeStart(), [no, ok, no]); // 1 kaldı → sonuç 1
   assert.deepStrictEqual([st.done, st.result], [true, 1]);
   st = C.placeStart();
-  for (const r of [
-    [ok, ok, ok],
-    [ok, ok, ok],
-    [ok, ok, no]
-  ])
-    st = C.placeBlock(st, r);
+  for (let i = 0; i < 4; i++) st = C.placeBlock(st, [ok, ok, ok]);
   assert.deepStrictEqual([st.done, st.result], [true, 4]);
+});
+
+test('seviye testi anlamca doğru söyleyişleri kabul eder', () => {
+  assert.ok(R.looseOk(['I want soup'], "I'll have the soup."));
+  assert.ok(R.looseOk(['can I have the soup please'], "I'll have the soup."));
+  assert.ok(R.looseOk(["I'd like a coffee"], 'Can I have some coffee?'));
+  assert.ok(!R.looseOk(['I want water'], "I'll have the soup."));
+  assert.ok(!R.looseOk(['soup'], 'I need to make a phone call.'));
 });
 
 test('koç: seviye atlama ve içgörüler', () => {

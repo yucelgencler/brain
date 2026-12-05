@@ -175,5 +175,35 @@
     return { last: today, n: s.last === today - 1 ? s.n + 1 : 1 };
   }
 
-  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak };
+  // Gevşek eşleme (yalnız seviye testi): istek kalıpları birbirine denk sayılır
+  // (I'd like / I want / I'll have / can I have / could I have…), "please" ve a/an/the/some önemsenmez.
+  const REQ = [
+    ['i', 'would', 'like'],
+    ['i', 'want'],
+    ['i', 'will', 'have'],
+    ['can', 'i', 'have'],
+    ['could', 'i', 'have'],
+    ['may', 'i', 'have'],
+    ['can', 'i', 'get'],
+    ['could', 'i', 'get']
+  ];
+  const SKIP = new Set(['please', 'a', 'an', 'the', 'some']);
+  function canon(s) {
+    let t = flat(s);
+    for (const r of REQ)
+      if (r.every((w, i) => t[i] === w)) {
+        t = ['REQ'].concat(t.slice(r.length));
+        break;
+      }
+    return t.filter(w => !SKIP.has(w)).join(' ');
+  }
+  function looseOk(alts, target) {
+    const c = canon(target);
+    return alts.some(a => {
+      const m = match(canon(a).replace('REQ', 'req'), c.replace('REQ', 'req'));
+      return m.score >= 0.8;
+    });
+  }
+
+  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak, looseOk };
 });

@@ -150,8 +150,9 @@
 
   // ---- seviye testi: merdiven. Her basamakta aynı seviyeden 3 cümle, Türkçeden söyleme (3. aşama).
   // En az 2'si doğru ve hızlıysa bir üst seviye; en fazla 1'i ise bir alt seviye. Yön değişince ya da uçta durur.
+  // 1. seviyeden başlar: ilk cümleler kolay olur, bilen hızla yukarı çıkar.
   function placeStart() {
-    return { lvl: 2, blocks: [], done: false, result: null };
+    return { lvl: 1, blocks: [], done: false, result: null };
   }
   function placeBlock(st, results) {
     const good = results.filter(r => r.ok && r.fast).length;
