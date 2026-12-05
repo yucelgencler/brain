@@ -1,7 +1,7 @@
 // Hızlı konuşma — bildiğin İngilizce cümleleri hızlı ve kolay çıkarmak.
 // Cümle gelir, söylersin; mikrofon dinler: yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin.
 // Sayfalar: ana sayfa (konu seç, kaldığın yer) · #tur (alıştırma) · #k/<konu> (aşamalar, cümleler)
-//           #nasil (kullanım) · #devam (başka cihazda devam) · #ayar · #al=<kod> (ilerlemeyi bu cihaza al)
+//           #nasil (kullanım) · #ayar
 (function () {
   'use strict';
   const R = window.YI_SRS,
@@ -19,7 +19,7 @@
   const secs = ms => (ms / 1000).toFixed(1).replace('.', ',') + ' sn';
   const topicOf = k => FL.TOPICS.find(t => t.key === k) || null;
 
-  // ---------------- kayıt (bu tarayıcıda; başka cihaza #devam bağlantısıyla taşınır)
+  // ---------------- kayıt (bu tarayıcıda; her cihaz kendi ilerlemesini tutar)
   function blank(r) {
     r = r || {};
     const f = r.flu || {};
@@ -173,12 +173,10 @@
   // ---------------- yönlendirme
   function route() {
     const h = location.hash.replace(/^#/, '');
-    if (h.startsWith('al=')) return { name: 'import', code: h.slice(3) };
     const [a, b] = h.split('/');
     if (a === 'tur') return { name: 'run' };
     if (a === 'k' && topicOf(b)) return { name: 'topic', key: b };
     if (a === 'nasil') return { name: 'help' };
-    if (a === 'devam') return { name: 'transfer' };
     if (a === 'ayar') return { name: 'settings' };
     return { name: 'home' };
   }
@@ -198,9 +196,7 @@
     if (r.name === 'run') return renderRun();
     if (r.name === 'topic') return renderTopic(topicOf(r.key));
     if (r.name === 'help') return renderHelp();
-    if (r.name === 'transfer') return renderTransfer();
     if (r.name === 'settings') return renderSettings();
-    if (r.name === 'import') return renderImport(r.code);
     return renderHome();
   }
 
@@ -263,7 +259,7 @@
       <div class="tgrid">${cards}</div>
       <p class="muted small center">${doneToday ? `Bugün ${doneToday} tur · ` : ''}${st ? `🔥 ${st} gün üst üste · ` : ''}Günde 1–2 tur, 3–4 dakika yeter.</p>
       ${micOn() ? '' : `<p class="muted small center">${MIC.ok ? '🎤 Mikrofonla kontrol kapalı · <a href="#ayar">Aç</a>' : 'Bu tarayıcı konuşmayı tanımıyor; telefonda Chrome ya da Safari tanır.'}</p>`}
-      <nav class="foot" aria-label="Diğer"><a href="#nasil">Nasıl kullanılır</a><a href="#devam">Başka cihazda devam et</a><a href="#ayar">Ayarlar</a></nav>`;
+      <nav class="foot" aria-label="Diğer"><a href="#nasil">Nasıl kullanılır</a><a href="#ayar">Ayarlar</a></nav>`;
   }
 
   // ---------------- konu: aşamalar ve cümleler
@@ -605,74 +601,6 @@
       <p class="muted">Anlamak ile hızlıca söyleyebilmek ayrı becerilerdir. İkincisi, bildiğin cümleyi sık, kısa ve zorlanarak bellekten çıkarmakla gelişir. Kanıtlar: <a href="https://github.com/yucelgencler/brain/blob/main/ingilizce/KANIT.md" target="_blank" rel="noopener">KANIT.md</a></p>`;
   }
 
-  // ---------------- başka cihazda devam
-  const transferLink = () =>
-    location.origin +
-    location.pathname +
-    '#al=' +
-    FL.pack({ sel: S.flu.sel, hist: hist(), resume: S.flu.resume, streak: S.streak });
-
-  function renderTransfer() {
-    const link = transferLink();
-    const r = S.flu.resume;
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Konular</a></header>
-      <h1>Başka cihazda devam et</h1>
-      <p class="muted">İlerlemen bu tarayıcıda saklanıyor. Başka bir tarayıcıda ya da telefonda devam etmek için bu bağlantıyı orada aç; örneğin kendine mesajla gönder.</p>
-      <section class="card form">
-        <p class="small"><b>Bağlantıda:</b> ${hist().length} tur${r ? `, kaldığın yer (${esc(topicOf(r.topic).title)} · ${r.phase}. aşama · ${r.i + 1}/${r.ks.length})` : ''}. Yalnız alıştırma ilerlemen var; kişisel bilgi yok.</p>
-        <textarea rows="3" readonly id="tLink">${esc(link)}</textarea>
-        <div class="actions">
-          <button class="btn primary" data-t="copy">Bağlantıyı kopyala</button>
-          ${navigator.share ? '<button class="btn" data-t="share">Paylaş</button>' : ''}
-        </div>
-      </section>
-      <p class="muted small">Bağlantıyı açtığın yerde önce sorulur; kabul edersen oradaki ilerlemeyle birleştirilir ve kaldığın yer buradaki olur. Bağlantı şu anki ilerlemeyi taşır; sonra yeniden taşımak istersen yeni bağlantı al.</p>`;
-    $app.querySelector('[data-t="copy"]').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(link);
-        toast('Kopyalandı. Diğer cihazda aç.');
-      } catch (e) {
-        const ta = document.getElementById('tLink');
-        ta.focus();
-        ta.select();
-        toast('Seçildi; kopyalayıp gönder.');
-      }
-    };
-    const sh = $app.querySelector('[data-t="share"]');
-    if (sh)
-      sh.onclick = () =>
-        navigator.share({ title: 'Hızlı konuşma: kaldığım yer', url: link }).catch(() => {});
-  }
-
-  function renderImport(code) {
-    const st = FL.unpack(code);
-    if (!st) {
-      $app.innerHTML = `<header class="top"><a class="btn ghost" href="#">← Konular</a></header>
-        <h1>Bağlantı okunamadı</h1><p class="muted">Bağlantı eksik kopyalanmış olabilir. Diğer cihazda “Başka cihazda devam et”ten yeniden al.</p>`;
-      return;
-    }
-    const r = st.resume;
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Vazgeç</a></header>
-      <h1>İlerlemeyi bu cihaza al</h1>
-      <section class="card">
-        <p>Bağlantıda <b>${st.hist.length} tur</b>${r ? ` ve kaldığın yer: <b>${esc(topicOf(r.topic).title)} · ${r.phase}. aşama · ${r.i + 1}/${r.ks.length}</b>` : ''} var.</p>
-        <p class="muted small">Buradaki ${hist().length} turla birleştirilir; kaldığın yer bağlantıdaki olur.</p>
-        <div class="actions center"><button class="btn big primary glow" data-i="yes">Al ve devam et</button></div>
-      </section>`;
-    $app.querySelector('[data-i="yes"]').onclick = () => {
-      S.flu.hist = FL.mergeHist(hist(), st.hist);
-      if (st.resume) S.flu.resume = st.resume;
-      if (st.sel) S.flu.sel = st.sel;
-      if (st.streak && st.streak.last >= S.streak.last) S.streak = st.streak;
-      save();
-      toast('İlerleme alındı.');
-      F = null;
-      location.replace(S.flu.resume ? '#tur' : '#');
-    };
-  }
-
   // ---------------- ayarlar
   function renderSettings() {
     const vs = TTS.list();
@@ -694,7 +622,6 @@
         <button class="btn" id="sTry">▶ Dene</button>
       </section>
       <section class="card form">
-        <p class="muted small">İlerlemeni başka cihaza taşı: <a href="#devam">Başka cihazda devam et</a></p>
         <button class="btn bad ghost" id="sReset">İlerlemeyi sıfırla</button>
       </section>`;
     const g = id => document.getElementById(id);

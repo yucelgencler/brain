@@ -29,10 +29,10 @@ Konular dilbilgisine göre değil, gerçek hayattaki durumlara göre: Tanışma,
 
 Aşama önerisi kişinin kendi verisine göre: bir aşamada son tur en az %80 ilk denemede doğru ve aynı aşamadaki ilk turundan en az %25 hızlıysa (ya da 1,5 sn altındaysa) bir üst aşama önerilir.
 
-## Kaldığın yer ve başka cihaz
+## Kaldığın yer
 
 - İlerleme tarayıcıda saklanır; kaldığın yer her cümleden sonra kaydedilir, ana sayfada "Devam et" çıkar.
-- "Başka cihazda devam et": ilerleme (konu, aşama, tur sonuçları, kaldığın yer) bir bağlantıya sığdırılır. Bağlantı diğer cihazda açılınca onay istenir, ilerlemeler birleştirilir. Sunucu ya da hesap yok; bağlantıda kişisel bilgi yok.
+- Mac'te ve telefonda aynı adres kullanılır; her cihaz kendi ilerlemesini tutar (sunucu ya da hesap yok).
 
 ## Geçmiş
 

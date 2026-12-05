@@ -84,35 +84,4 @@ test('aşama önerisi kişinin kendi ilk turuna göre', () => {
   assert.strictEqual(FL.suggest(h, 'plan'), 1);
 });
 
-test('başka cihazda devam: bağlantı ilerlemeyi ve kaldığın yeri taşır', () => {
-  const t = FL.TOPICS[2];
-  const items = FL.round(t, 4, R.rng(9), 1);
-  const st = {
-    sel: { topic: t.key, phase: 4 },
-    hist: [
-      { day: 20790, topic: 'food', phase: 1, n: 12, ok: 11, lat: 1800, mode: 'mic' },
-      { day: 20791, topic: 'intro', phase: 2, n: 12, ok: 9, lat: null, mode: 'self' }
-    ],
-    resume: {
-      topic: t.key,
-      phase: 4,
-      i: 5,
-      ks: items.map(x => x.k),
-      res: [
-        { ok: true, lat: 900 },
-        { ok: false, lat: null }
-      ]
-    },
-    streak: { last: 20791, n: 2 }
-  };
-  const code = FL.pack(st);
-  assert.ok(/^[A-Za-z0-9_-]+$/.test(code), 'bağlantıda güvenli karakterler');
-  assert.ok(code.length < 4000);
-  assert.deepStrictEqual(FL.unpack(code), st);
-  assert.strictEqual(FL.unpack('bozuk'), null);
-  assert.strictEqual(FL.unpack(''), null);
-  const merged = FL.mergeHist([st.hist[0]], st.hist);
-  assert.strictEqual(merged.length, 2, 'aynı tur iki kez sayılmaz');
-});
-
 console.log(`\n${passed} test geçti.`);

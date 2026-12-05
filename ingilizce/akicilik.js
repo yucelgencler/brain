@@ -772,94 +772,6 @@
     );
   }
 
-  // ---- başka tarayıcıda devam: ilerlemeyi bir bağlantıya sığdır (yalnız alıştırma verisi, kişisel bilgi yok)
-  const b64 = {
-    enc: s =>
-      (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'))
-        .replace(/\+/g, '-')
-        .replace(/\//g, '_')
-        .replace(/=+$/, ''),
-    dec: s => {
-      s = s.replace(/-/g, '+').replace(/_/g, '/');
-      while (s.length % 4) s += '=';
-      return typeof atob === 'function' ? atob(s) : Buffer.from(s, 'base64').toString('binary');
-    }
-  };
-  const TI = k => TOPICS.findIndex(t => t.key === k);
-  function pack(st) {
-    const r = st.resume;
-    const o = {
-      v: 1,
-      s: st.sel ? [TI(st.sel.topic), st.sel.phase || 0] : null,
-      h: (st.hist || [])
-        .slice(-80)
-        .map(x => [
-          x.day,
-          TI(x.topic),
-          x.phase,
-          x.n,
-          x.ok,
-          x.lat == null ? -1 : x.lat,
-          x.mode === 'mic' ? 1 : 0
-        ]),
-      r: r
-        ? [
-            TI(r.topic),
-            r.phase,
-            r.i,
-            r.ks,
-            r.res.map(z => [z.ok ? 1 : 0, z.lat == null ? -1 : Math.round(z.lat)])
-          ]
-        : null,
-      k: st.streak ? [st.streak.last, st.streak.n] : null
-    };
-    return b64.enc(JSON.stringify(o));
-  }
-  function unpack(code) {
-    try {
-      const o = JSON.parse(b64.dec(code));
-      if (!o || o.v !== 1) return null;
-      const T = i => (TOPICS[i] ? TOPICS[i].key : null);
-      const hist = (o.h || [])
-        .map(a => ({
-          day: a[0],
-          topic: T(a[1]),
-          phase: a[2],
-          n: a[3],
-          ok: a[4],
-          lat: a[5] < 0 ? null : a[5],
-          mode: a[6] ? 'mic' : 'self'
-        }))
-        .filter(x => x.topic && x.phase >= 1 && x.phase <= 4);
-      let resume = null;
-      if (o.r && T(o.r[0])) {
-        const topic = TOPICS[o.r[0]];
-        if (o.r[3].every(k => itemAt(topic, o.r[1], k)))
-          resume = {
-            topic: topic.key,
-            phase: o.r[1],
-            i: o.r[2],
-            ks: o.r[3],
-            res: o.r[4].map(z => ({ ok: !!z[0], lat: z[1] < 0 ? null : z[1] }))
-          };
-      }
-      return {
-        sel: o.s && T(o.s[0]) ? { topic: T(o.s[0]), phase: o.s[1] } : null,
-        hist,
-        resume,
-        streak: o.k ? { last: o.k[0], n: o.k[1] } : null
-      };
-    } catch (e) {
-      return null;
-    }
-  }
-  // Aynı turu iki kez saymadan iki geçmişi birleştir
-  function mergeHist(a, b) {
-    const key = x => [x.day, x.topic, x.phase, x.n, x.ok, x.lat].join('|');
-    const seen = new Set(a.map(key));
-    return a.concat(b.filter(x => !seen.has(key(x)))).sort((p, q) => p.day - q.day);
-  }
-
   // Cümlenin ekranda kalma süresi (2. aşama): kısa cümle ~2 sn, uzun cümle ~4 sn.
   function showMs(en) {
     const w = en.split(/\s+/).length;
@@ -893,5 +805,5 @@
     return phase;
   }
 
-  return { PHASES, TOPICS, round, itemAt, showMs, median, suggest, pack, unpack, mergeHist };
+  return { PHASES, TOPICS, round, itemAt, showMs, median, suggest };
 });
