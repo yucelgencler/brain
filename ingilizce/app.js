@@ -713,8 +713,11 @@
         }
         const it = F.items[F.i];
         // Kabul edilen diğer söyleyişler (ör. going to / will): en iyi eşleşen hedef sayılır
-        F.heard = [it.target]
-          .concat(it.alt || [])
+        // Türkçeden söylerken (3. aşama) "O" he de she de olabilir: ikisi de doğru.
+        const targets = [it.target].concat(it.alt || []);
+        F.heard = (
+          (it.p || F.phase) === 3 ? targets.concat(targets.flatMap(R.genderAlts)) : targets
+        )
           .map(t => R.best(alts, t))
           .reduce((a, b) => (b.score > a.score ? b : a));
         // Seviye testi ne söyleyebildiğini ölçer: aynı anlamdaki yaygın söyleyişler de doğru sayılır.

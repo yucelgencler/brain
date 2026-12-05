@@ -205,5 +205,20 @@
     });
   }
 
-  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak, looseOk };
+  // Türkçede "o / onun / onu" cinsiyet bildirmez: Türkçeden söylerken he ↔ she (his / him ↔ her)
+  // ikisi de doğrudur. Hedef cümlenin cinsiyeti değiştirilmiş söyleyişlerini döndürür.
+  // "her" hem "his" hem "him" olabilir: ikisi de üretilir.
+  function genderAlts(s) {
+    if (!/\b(he|she|his|him|her|hers)\b/i.test(s)) return [];
+    const keep = (w, to) => (/^[A-Z]/.test(w) ? to[0].toUpperCase() + to.slice(1) : to);
+    const swap = herTo =>
+      s.replace(/\b(he|she|his|him|her|hers)\b/gi, w => {
+        const l = w.toLowerCase();
+        const to = { he: 'she', she: 'he', his: 'her', him: 'her', hers: 'his', her: herTo }[l];
+        return keep(w, to);
+      });
+    return [...new Set([swap('his'), swap('him')])].filter(x => x !== s);
+  }
+
+  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak, looseOk, genderAlts };
 });

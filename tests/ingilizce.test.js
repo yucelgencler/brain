@@ -412,4 +412,16 @@ test('temel yapılar: her yapı olumlu / olumsuz / soru ve he-she ile; ilk üç�
   assert.ok(R.best(it.alt, it.target).score < 1 && it.alt.length === 1, 'will de kabul edilir');
 });
 
+test('Türkçe "O": he / she ikisi de doğru (his / him / her dahil)', () => {
+  assert.deepStrictEqual(R.genderAlts('She is a teacher.'), ['He is a teacher.']);
+  assert.deepStrictEqual(R.genderAlts("He didn't call me."), ["She didn't call me."]);
+  assert.ok(R.genderAlts('Is she your sister?').includes('Is he your sister?'));
+  const her = R.genderAlts('She should see her doctor.');
+  assert.ok(her.includes('He should see his doctor.'));
+  assert.ok(R.genderAlts('Did you call him?').includes('Did you call her?'));
+  assert.deepStrictEqual(R.genderAlts('I play football.'), []);
+  assert.ok(!R.genderAlts('There is a theme.').length, 'kelime içinde "he" değişmez');
+  assert.strictEqual(R.best(['he is a teacher'], R.genderAlts('She is a teacher.')[0]).score, 1);
+});
+
 console.log(`\n${passed} test geçti.`);
