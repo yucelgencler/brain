@@ -3,7 +3,7 @@
   "private": true,
   "description": "Hızlı Konuşma'nın iPhone uygulaması: ../ingilizce web kodunu Capacitor ile sarar; dinleme ve okuma telefonun kendi motoruyla.",
   "scripts": {
-    "web": "rm -rf www && mkdir -p www && cp ../ingilizce/index.html ../ingilizce/style.css ../ingilizce/srs.js ../ingilizce/akicilik.js ../ingilizce/koc.js ../ingilizce/app.js www/",
+    "web": "rm -rf www && mkdir -p www && cp ../ingilizce/index.html ../ingilizce/style.css ../ingilizce/srs.js ../ingilizce/kaliplar.js ../ingilizce/akicilik.js ../ingilizce/koc.js ../ingilizce/app.js www/",
     "sync": "npm run web && npx cap sync ios",
     "open": "npx cap open ios"
   },

@@ -22,7 +22,9 @@ Her cümle için kayıt: kaç kez soruldu, ilk denemede doğru, takılma, son ce
 
 ## 2. Seviye testi (yerleştirme)
 
-Yaklaşık 4–5 dakika. Önce 3 çok kolay cümleyi tekrar etme (ısınma: kişisel tepki süresi tabanı), sonra Türkçeden söyleme (3. aşama). Merdiven: 1. seviyeden başlar, her seviyede 4 cümle; **doğruluk** belirler (4'te 3 doğru = geçti), hız ayrıca kaydedilir ve cümlenin basamağını belirler (hızlı → Otomatik, yavaş → Çıkarabiliyor). Bir seviyede takılınca hemen bitmez, aynı seviyeden 4 cümle daha sorulur; ikinci denemede de geçemezse bir önceki seviyede durur. 1. seviyede 8 cümlenin 3'ünden azı doğruysa sonuç **sıfırdan** (önce dinle-tekrar et). Sonuç ekranı seviye seviye doğru / hızlı sayısını gösterir. Seviyeler cümle uzunluğudur, CEFR (A1, A2…) değildir.
+Yaklaşık 5–8 dakika. Önce "I play football." gibi 3 basit cümleyi duyup tekrar etme (ısınma: kişisel tepki süresi tabanı). Sonra **temel yapılar** (kaliplar.js) CEFR sırasıyla: am/is/are, geniş zaman, şimdiki zaman, can, was/were (A1) → geçmiş, gelecek, have to, should (A2) → present perfect, if/will (B1). Her yapıdan 3 cümle Türkçeden söylenir: olumlu, olumsuz, soru (en az biri he/she ile). Yapıyı **doğruluk** belirler (3'te 2); hız ayrıca kaydedilir. Art arda 3 yapıda en fazla 1 doğruysa test durur. Sonuç: yapı yapı ve biçim biçim profil, tahmini CEFR (bir bantın yapılarının %75'i biliniyorsa o bant; sonraki banttan biliniyorsa "+"), antrenmanın başlayacağı seviye. Testte takılınan cümleler ilk antrenmanda öne gelir.
+
+**Yapı profili** (Durumum): her yapı × olumlu / olumsuz / soru / he-she için yalnız Türkçeden kendi çıkardıkları sayılır; ✓ rahat, ~ ara sıra, ✗ zorlanıyor, az veride soluk "ilk izlenim". Antrenman zorlanılan biçimleri ve sıradaki öğrenilecek yapıyı öne alır; her yapıdan "Çalış" ile odaklı antrenman. Dayanaklar: [KANIT.md](KANIT.md) bölüm 7.
 
 ## 2b. Ölçme: koç seni ne kadar doğru tanıyor
 

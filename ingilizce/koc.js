@@ -143,6 +143,11 @@
     it.n++;
     m.ph[p].n++;
     it.last = today;
+    // Yapı bilgisi yalnız kendi çıkardıklarından ölçülür (3–4. aşama): duyup tekrar etmek sayılmaz.
+    if (productive) {
+      it.pn = (it.pn || 0) + 1;
+      if (good) it.pok = (it.pok || 0) + 1;
+    }
     if (good) {
       it.ok++;
       m.ph[p].ok++;
@@ -200,9 +205,13 @@
     // Pekiştirme: zayıf kelime ya da zorlandığın yapıyı içeren, henüz oturmamış cümleler
     // tekrar günü gelmemiş olsa da öne alınır (aynı kelime/kalıp farklı cümlelerde).
     const hs = hardStructSet(m, catalog);
+    const gf = gramFocus(m, catalog);
     const needs = id => {
       const c = byId.get(id);
-      return !!c.en && (hasWeak(m, c.en) || hs.has(structureOf(c.en)));
+      return (
+        (!!c.en && (hasWeak(m, c.en) || hs.has(structureOf(c.en)))) ||
+        cellsOf(c).some(k => gf.weak.has(k))
+      );
     };
     const other = due
       .filter(id => !hard.includes(id))
@@ -227,6 +236,9 @@
             cost += 0.25 * Math.max(0, newWords(m, c.en) - 1);
             if (hasWeak(m, c.en)) cost -= 0.15;
           }
+          // Yapılar: zorlandığın biçim ya da sıradaki öğrenilecek yapı öne
+          if (cellsOf(c).some(k => gf.weak.has(k))) cost -= 0.2;
+          else if (c.g && gf.frontier.has(c.g)) cost -= 0.12;
           return { id: c.id, cost };
         })
         .sort((a, b) => a.cost - b.cost)
@@ -292,7 +304,21 @@
         )
         .map(c => c.id);
     else if (kind === 'slow') ids = seen.filter(c => m.items[c.id].st === 3).map(c => c.id);
-    else if (kind === 'words') {
+    else if (kind.startsWith('g:')) {
+      // Bir yapı: önce zorlandığın biçimler, sonra görülenler, sonra yeniler (biçimler karışık)
+      const g = kind.slice(2);
+      const gf = gramFocus(m, catalog);
+      const all = catalog.filter(c => c.g === g);
+      const score = c => {
+        const it = m.items[c.id];
+        const weak = cellsOf(c).some(k => gf.weak.has(k)) ? 0 : 1;
+        return weak * 2 + (it ? (it.st >= 4 ? 1.5 : 0) : 1) + rnd() * 0.5;
+      };
+      ids = all
+        .map(c => ({ id: c.id, s: score(c) }))
+        .sort((a, b) => a.s - b.s)
+        .map(x => x.id);
+    } else if (kind === 'words') {
       const has = c => !!c.en && hasWeak(m, c.en);
       ids = seen
         .filter(c => has(c) && m.items[c.id].st < 5)
@@ -308,48 +334,136 @@
     return order(m, ids.slice(0, 3), ids, rnd);
   }
 
-  // ---- seviye testi: merdiven. Her basamakta aynı seviyeden PB (4) cümle, Türkçeden söyleme (3. aşama).
-  // Seviyeyi DOĞRULUK belirler (4'te 3 doğru = geçti); hız ayrıca kaydedilir ve cümlenin basamağını belirler.
-  // 1. seviyeden başlar, geçtikçe yukarı çıkar. Bir seviyede takılınca hemen bitmez: aynı seviyeden
-  // 4 cümle daha sorulur (yanlış duyma ya da tek bir bilinmeyen kelime sonucu belirlemesin);
-  // ikinci denemede de geçemezse bir önceki seviyede durur.
-  const PB = 4;
-  function placeStart() {
-    return { lvl: 1, blocks: [], done: false, result: null };
+  // ---- seviye testi: yapı merdiveni. Temel yapılar CEFR sırasıyla (am/is/are → geniş zaman → … → if/will);
+  // her yapıdan PB (3) cümle Türkçeden söylenir: olumlu, olumsuz, soru (biri he/she ile).
+  // Yapıyı DOĞRULUK belirler (3'te 2 = biliyor); hız ayrıca kaydedilir, cümlenin basamağını belirler.
+  // Art arda 3 yapıda en fazla 1 doğru olursa test durur (kalan yapılar "henüz denenmedi").
+  // Sonuç: yapı yapı profil + tahmini CEFR + antrenmanın başlayacağı seviye.
+  const PB = 3;
+  // order: [{g, cefr}] yapılar sırayla
+  function placeStart(order) {
+    return { order: order || [], i: 0, blocks: [], miss: 0, done: false, result: null, cefr: null };
   }
   function placeBlock(st, results) {
     const ok = results.filter(r => r.ok).length;
     const fast = results.filter(r => r.ok && r.fast).length;
-    const pass = ok >= Math.ceil(results.length * 0.75);
-    st.blocks.push({ lvl: st.lvl, pass, ok, fast, n: results.length });
-    if (pass) {
-      if (st.lvl >= LEVELS) return end(st, st.lvl);
-      st.lvl++;
-    } else if (st.blocks.filter(b => b.lvl === st.lvl).length >= 2) {
-      // 1. seviyede de iki kez kalan: 8 cümlenin 3'ünden azı doğruysa sonuç 0 (sıfırdan başlangıç).
-      if (st.lvl === 1) {
-        const ok1 = st.blocks.filter(b => b.lvl === 1).reduce((a, b) => a + b.ok, 0);
-        return end(st, ok1 >= 3 ? 1 : 0);
-      }
-      return end(st, st.lvl - 1);
-    }
-    if (st.blocks.length >= 8) {
-      const passed = st.blocks.filter(b => b.pass).map(b => b.lvl);
-      return end(st, passed.length ? Math.max(...passed) : 0);
+    const pass = ok >= Math.ceil(results.length * 0.66);
+    st.blocks.push({
+      g: st.order[st.i].g,
+      cefr: st.order[st.i].cefr,
+      ok,
+      fast,
+      n: results.length,
+      pass,
+      forms: results.map(r => ({ f: r.f, who: r.who, ok: !!r.ok }))
+    });
+    st.miss = ok <= 1 ? st.miss + 1 : 0;
+    st.i++;
+    if (st.i >= st.order.length || st.miss >= 3) {
+      st.cefr = cefrOf(
+        st.order.map(x => {
+          const b = st.blocks.find(y => y.g === x.g);
+          return { cefr: x.cefr, known: !!(b && b.pass) };
+        })
+      );
+      return end(st, levelFromCefr(st.cefr));
     }
     return st;
   }
-  // Seviye seviye özet: kaç cümle, kaçı doğru, kaçı doğru ve hızlı.
   function placeSummary(st) {
-    const out = {};
-    for (const b of st.blocks) {
-      const x = (out[b.lvl] = out[b.lvl] || { lvl: b.lvl, n: 0, ok: 0, fast: 0 });
-      x.n += b.n;
-      x.ok += b.ok;
-      x.fast += b.fast;
-    }
-    return Object.values(out).sort((a, b) => a.lvl - b.lvl);
+    return st.blocks;
   }
+
+  // Tahmini CEFR: bir bantın yapılarının en az %75'i biliniyorsa o bant geçilmiş sayılır; bantlar sırayla.
+  // structs: [{cefr, known}] (denenmeyenler bilinmiyor sayılır). Sonuç: {band: 'A0'|'A1'|'A2'|'B1', plus}.
+  const BANDS = ['A1', 'A2', 'B1'];
+  function cefrOf(all) {
+    let band = 'A0',
+      plus = false;
+    for (const B of BANDS) {
+      const inB = all.filter(x => x.cefr === B);
+      if (!inB.length) break;
+      const k = inB.filter(x => x.known).length;
+      if (k / inB.length >= 0.75) band = B;
+      else {
+        plus = k > 0;
+        break;
+      }
+    }
+    return { band, plus };
+  }
+  // Antrenmanın başlayacağı seviye (cümle uzunluğu): A0 → 0 (sıfırdan), A1 → 1, A1+/A2 → 2, A2+ → 3, B1 → 4.
+  function levelFromCefr(c) {
+    if (!c || c.band === 'A0') return 0;
+    if (c.band === 'A1') return c.plus ? 2 : 1;
+    if (c.band === 'A2') return c.plus ? 3 : 2;
+    return 4;
+  }
+
+  // ---- yapı profili: her yapı ve biçim (olumlu / olumsuz / soru / he-she) için üretim kanıtı.
+  // durum: 'yok' (veri yok), 'iyi' (≥ %66 doğru, en az 3 deneme), 'orta', 'zor' (< %50); az veride 'iyi1' / 'zor1'.
+  // Az veride (1–2 deneme) "ilk izlenim": 'iyi1' / 'zor1' (arayüzde soluk), veri biriktikçe kesinleşir.
+  function cellState(n, ok) {
+    if (!n) return 'yok';
+    const r = ok / n;
+    if (n < 3) return r === 0 && n >= 2 ? 'zor' : r >= 0.66 ? 'iyi1' : r < 0.5 ? 'zor1' : 'orta';
+    return r >= 0.66 ? 'iyi' : r < 0.5 ? 'zor' : 'orta';
+  }
+  function gramProfile(m, catalog) {
+    const order = [],
+      by = {};
+    for (const c of catalog) {
+      if (!c.g) continue;
+      if (!by[c.g]) {
+        order.push(c.g);
+        by[c.g] = {
+          g: c.g,
+          cefr: c.cefr,
+          n: 0,
+          ok: 0,
+          cells: { '+': [0, 0], '-': [0, 0], '?': [0, 0], '3s': [0, 0] }
+        };
+      }
+      const it = m.items[c.id];
+      if (!it || !it.pn) continue;
+      const x = by[c.g];
+      x.n += it.pn;
+      x.ok += it.pok || 0;
+      x.cells[c.f][0] += it.pn;
+      x.cells[c.f][1] += it.pok || 0;
+      if (c.who === '3s') {
+        x.cells['3s'][0] += it.pn;
+        x.cells['3s'][1] += it.pok || 0;
+      }
+    }
+    const rows = order.map(g => {
+      const x = by[g];
+      const cells = {};
+      for (const k of Object.keys(x.cells)) cells[k] = cellState(x.cells[k][0], x.cells[k][1]);
+      return { g, cefr: x.cefr, n: x.n, ok: x.ok, state: cellState(x.n, x.ok), cells };
+    });
+    const cefr = rows.some(r => r.n)
+      ? cefrOf(rows.map(r => ({ cefr: r.cefr, known: r.state === 'iyi' })))
+      : null;
+    return { rows, cefr };
+  }
+  // Zayıf yapı-biçim hücreleri ("past:-", "ps:3s") ve sıradaki öğrenme sınırı (henüz "iyi" olmayan ilk 2 yapı).
+  function gramFocus(m, catalog) {
+    const P = gramProfile(m, catalog);
+    const weak = new Set();
+    for (const r of P.rows)
+      for (const k of Object.keys(r.cells))
+        if (r.cells[k] === 'zor' || r.cells[k] === 'zor1') weak.add(r.g + ':' + k);
+    const frontier = new Set(
+      P.rows
+        .filter(r => r.state !== 'iyi')
+        .slice(0, 2)
+        .map(r => r.g)
+    );
+    return { weak, frontier };
+  }
+  const cellsOf = c => (c.g ? [c.g + ':' + c.f].concat(c.who === '3s' ? [c.g + ':3s'] : []) : []);
+
   function end(st, lvl) {
     st.done = true;
     st.result = lvl;
@@ -484,6 +598,8 @@
     focusSession,
     PB,
     placeSummary,
+    gramProfile,
+    levelFromCefr,
     placeStart,
     placeBlock,
     levelStatus,

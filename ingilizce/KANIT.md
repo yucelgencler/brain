@@ -160,3 +160,21 @@ Karşılaştırma için okunan dosyalar:
 ---
 
 4 alan (bellek, bağlam/hikâye, konuşma-dinleme, yetişkin ve teknoloji) ayrı ajanlarca araştırıldı, her alan ayrı bir ajanca kaynaklarıyla çürütülmeye çalışıldı; tabloda yalnız doğrulamadan geçen ilkeler var (30 Kasım 2026).
+
+## 7. Ölçme ve tanılama (Konuşma koçu)
+
+Koçun "ne biliyor, neyde zorlanıyor" kararlarının dayandığı yerleşik yöntemler. Kaynaklar alanın temel çalışmalarıdır; bu bölüm yazılırken çevrimiçi yeniden doğrulanmadı.
+
+| Koçta | Dayanak |
+|---|---|
+| Yapıların sırası ve CEFR bandı (am/is/are → geniş zaman → … → present perfect, if/will) | **English Grammar Profile** (Cambridge; O'Keeffe & Mark, 2017): yapıların hangi CEFR seviyesinde doğru kullanılmaya başlandığı, öğrenen derlemlerinden. |
+| He/she (-s, does) ayrı ölçülür | Biçim edinim sırası çalışmaları (Dulay & Burt, 1974; meta-analiz: Goldschneider & DeKeyser, 2001): 3. tekil -s, ders kitabında erken öğretilse de geç edinilir. Soru ve olumsuzluk da aşamalı gelişir (Pienemann, 1998, İşlenebilirlik Kuramı). |
+| Kelime bilgisinin dereceleri (karşılaştı → söyledi → biliyor) | Laufer & Goldstein (2004): kelime bilgisinin gücü hiyerarşisi; anlamdan kelimeyi **kendin çıkarmak** (active recall) en zor ve en güçlü bilgidir, tanımak daha zayıftır. Nation (2001): alıcı ve üretici bilgi ayrımı. |
+| "Biliyor" için iki farklı gün | Aynı oturumdaki başarı kısa süreli bellekten gelebilir; kalıcılık aralıklı tekrar sonrası ölçülür (Cepeda vd., 2006; Karpicke & Roediger, 2008). |
+| Sürekli seviye tahmini (koç puanı) | Elo sisteminin uyarlanır eğitimde kullanımı (Pelánek, 2016); Rasch / madde tepki kuramının basit, çevrimiçi yaklaşımı. |
+| Doğruluk ve hız ayrı | Beceri edinimi kuramı (DeKeyser, 2007): bilgi → uygulama → otomatikleşme; akıcılığın bilişsel ölçüsü olarak tepki süresi (Segalowitz, 2010). |
+| Isınma: duyup tekrar etmek | Duyulan cümleyi tekrar etme (elicited imitation) genel yeterlilikle güçlü ilişkili bir ölçüdür (Erlam, 2006; meta-analiz: Yan vd., 2016). Koçta şimdilik yalnız tepki süresi tabanı için; ileride uzayan cümlelerle ayrı bölüm. |
+| Hedef zorluk | Başarının çok yüksek ya da çok düşük olmadığı aralıkta öğrenme en verimli (Wilson vd., 2019, "%85 kuralı"; Bjork, istenen zorluklar). |
+| Takılınca aynı turda yeniden, aralık açılarak | Genişleyen aralıklı geri çağırma (Landauer & Bjork, 1978); test etkisi (Roediger & Karpicke, 2006). |
+
+Bilinen sınırlar: telefonun konuşma tanıması bazen yanlış duyar (koç tek cevaba değil birikime bakar); Türkçeden İngilizceye her cümlenin tek doğrusu yoktur (kabul edilen diğer söyleyişler ve ileride yapay zekâ ile anlamca değerlendirme); CEFR tahmini resmî bir sınav değildir.

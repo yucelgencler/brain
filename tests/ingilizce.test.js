@@ -45,7 +45,7 @@ test('seri: üst üste günler', () => {
 test('konular: gerçek hayat durumları, cümleler ve dönüşümler tam', () => {
   assert.deepStrictEqual(
     FL.TOPICS.map(t => t.key),
-    ['intro', 'want', 'food', 'travel', 'ask', 'day', 'plan', 'work', 'problem']
+    ['core', 'intro', 'want', 'food', 'travel', 'ask', 'day', 'plan', 'work', 'problem']
   );
   const ids = new Set();
   for (const t of FL.TOPICS) {
@@ -167,45 +167,62 @@ test('koç: bugünkü antrenman — önce zorlandıkların, sonra tekrar, yeni, 
   assert.ok(s.every(x => x.p === C.askPhase(m.items[x.id] ? m.items[x.id].st : 0)));
 });
 
-test('koç: seviye testi — doğruluk belirler, takılınca ikinci deneme, yeterli kanıt', () => {
+test('koç: seviye testi — yapı merdiveni, CEFR tahmini, erken durma', () => {
+  const ORDER = FL.GRAM.STRUCTS.map(x => ({ g: x.g, cefr: x.cefr }));
   const ok = { ok: true, fast: true },
     slow = { ok: true, fast: false },
     no = { ok: false, fast: false };
-  assert.strictEqual(C.PB, 4);
-  let st = C.placeStart();
-  assert.strictEqual(st.lvl, 1);
-  st = C.placeBlock(st, [slow, slow, slow, no]); // doğru ama yavaş da geçer → 2
-  assert.strictEqual(st.lvl, 2);
-  st = C.placeBlock(st, [ok, ok, ok, ok]); // → 3
-  st = C.placeBlock(st, [ok, no, no, slow]); // 3 kaldı: bitmez, 3'ten bir blok daha
-  assert.deepStrictEqual([st.done, st.lvl], [false, 3]);
-  st = C.placeBlock(st, [ok, no, ok, no]); // ikinci denemede de kaldı → sonuç 2
-  assert.deepStrictEqual([st.done, st.result], [true, 2]);
-  const sum = C.placeSummary(st);
-  assert.deepStrictEqual(
-    sum.map(x => [x.lvl, x.n, x.ok, x.fast]),
-    [
-      [1, 4, 3, 0],
-      [2, 4, 4, 4],
-      [3, 8, 4, 3]
-    ]
+  assert.strictEqual(C.PB, 3);
+  // A1 yapılarını bilen, A2'de geçmiş ve gelecek, B1'de hiçbiri
+  let st = C.placeStart(ORDER);
+  const plan = {
+    be: [ok, ok, ok],
+    ps: [ok, slow, no], // 3'te 2: biliyor (yavaş da sayılır)
+    pc: [ok, ok, no],
+    can: [ok, ok, ok],
+    was: [ok, no, ok],
+    past: [ok, ok, no],
+    fut: [slow, ok, no],
+    haveto: [no, no, ok],
+    should: [no, ok, no],
+    pp: [no, no, no]
+  };
+  while (!st.done) st = C.placeBlock(st, plan[st.order[st.i].g] || [no, no, no]);
+  assert.deepStrictEqual(st.cefr, { band: 'A1', plus: true }, 'A2 yapılarının yarısı: A1+');
+  assert.strictEqual(st.result, 2);
+  assert.ok(st.blocks.length < ORDER.length, 'art arda 3 kalınca durur');
+  // hiç bilmeyen: 3 yapıdan sonra durur, sıfırdan
+  st = C.placeStart(ORDER);
+  while (!st.done) st = C.placeBlock(st, [no, no, no]);
+  assert.strictEqual(st.blocks.length, 3);
+  assert.deepStrictEqual([st.cefr.band, st.result], ['A0', 0]);
+  // hepsini bilen: B1, 4. seviye
+  st = C.placeStart(ORDER);
+  while (!st.done) st = C.placeBlock(st, [ok, ok, ok]);
+  assert.deepStrictEqual([st.cefr.band, st.result, st.blocks.length], ['B1', 4, ORDER.length]);
+});
+
+test('yapı profili: biçim biçim (olumlu / olumsuz / soru / he-she), yalnız kendi çıkardıkların', () => {
+  const m = C.blank();
+  const cat = FL.CATALOG;
+  const ps = cat.filter(c => c.g === 'ps');
+  // geniş zaman: olumlu "I" doğru, he/she hep yanlış (-s), tekrar etmek (1. aşama) sayılmaz
+  for (const c of ps) {
+    const good = c.who !== '3s';
+    C.update(m, c.id, 3, { ok: good, mic: true, lat: 900, lvl: c.lvl, text: c.en }, 1);
+    C.update(m, c.id, 1, { ok: true, lvl: c.lvl, text: c.en }, 1);
+  }
+  const P = C.gramProfile(m, cat);
+  const row = P.rows.find(r => r.g === 'ps');
+  assert.strictEqual(row.cells['3s'], 'zor', 'he/she -s zor');
+  assert.strictEqual(P.rows.find(r => r.g === 'past').state, 'yok');
+  assert.strictEqual(row.n, ps.length, 'yalnız 3. aşama denemeleri');
+  const f = C.focusSession(m, cat, 'g:ps', 6, R.rng(2)).map(x => cat.find(c => c.id === x.id));
+  assert.ok(f.every(c => c.g === 'ps'));
+  assert.ok(
+    f.slice(0, 3).every(c => c.who === '3s'),
+    'zorlandığın biçim önce'
   );
-  // takılıp ikinci denemede geçen yukarı çıkar
-  st = C.placeBlock(C.placeStart(), [no, no, ok, ok]);
-  st = C.placeBlock(st, [ok, ok, ok, no]);
-  assert.deepStrictEqual([st.done, st.lvl], [false, 2]);
-  // hiç bilmeyen (hepsini geçen): 8 cümleden sonra 0 = sıfırdan; 1. seviyeyi almaz
-  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, no, no, no]), [no, no, no, no]);
-  assert.deepStrictEqual([st.done, st.result], [true, 0]);
-  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, ok, no, no]), [no, no, no, no]);
-  assert.strictEqual(st.result, 0, '8 cümlede 1 doğru: sıfırdan');
-  // 1. seviyede biraz bilen (8'de 3+ doğru ama geçemedi): 1
-  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, ok, ok, no]), [ok, no, no, no]);
-  assert.deepStrictEqual([st.done, st.result], [true, 1]);
-  // hepsini bilen: 4. seviye
-  st = C.placeStart();
-  for (let i = 0; i < 4; i++) st = C.placeBlock(st, [ok, ok, ok, ok]);
-  assert.deepStrictEqual([st.done, st.result], [true, 4]);
 });
 
 test('seviye testi anlamca doğru söyleyişleri kabul eder', () => {
@@ -361,6 +378,38 @@ test('kelime modeli: duyup tekrar etmek bilmek değildir', () => {
     words: { hot: { ok: 4, miss: 0 } }
   });
   assert.deepStrictEqual(old.words.hot, { seen: 4, prod: 0, days: [], miss: 0 });
+});
+
+test('temel yapılar: her yapı olumlu / olumsuz / soru ve he-she ile; ilk üçü test sırası', () => {
+  const G = FL.GRAM;
+  assert.deepStrictEqual(
+    G.STRUCTS.map(x => x.g),
+    ['be', 'ps', 'pc', 'can', 'was', 'past', 'fut', 'haveto', 'should', 'pp', 'cond1']
+  );
+  const en = FL.CATALOG.map(c => c.en.toLowerCase());
+  assert.strictEqual(new Set(en).size, en.length, 'aynı cümle iki kez yok');
+  for (const S of G.STRUCTS) {
+    const forms = S.lines.map(l => l[0]);
+    for (const f of ['+', '-', '?']) assert.ok(forms.filter(x => x === f).length >= 3, S.g + f);
+    assert.ok(
+      S.lines.some(l => l[1] === '3s'),
+      S.g + ' he/she'
+    );
+    assert.deepStrictEqual(
+      S.lines.slice(0, 3).map(l => l[0]),
+      ['+', '-', '?'],
+      S.g + ' test sırası'
+    );
+    assert.ok(['A1', 'A2', 'B1'].includes(S.cefr));
+  }
+  for (const w of G.WARM)
+    assert.ok(
+      FL.CATALOG.some(c => c.g && c.en === w),
+      w
+    );
+  const fut = FL.CATALOG.find(c => c.en === "I'm going to play football tomorrow.");
+  const it = FL.itemFor(fut.id, 3);
+  assert.ok(R.best(it.alt, it.target).score < 1 && it.alt.length === 1, 'will de kabul edilir');
 });
 
 console.log(`\n${passed} test geçti.`);

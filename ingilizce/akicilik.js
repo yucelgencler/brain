@@ -6,9 +6,10 @@
 //   4 Değiştir — cümle + küçük bir komut ("she ile"); dönüştürüp söylersin (bildiğini yeni cümlelere yaymak)
 // Her satır: [İngilizce, Türkçe, [komut, dönüşmüş cümle], [komut, dönüşmüş cümle]]
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.YI_FLU = factory();
-})(this, function () {
+  if (typeof module === 'object' && module.exports)
+    module.exports = factory(require('./kaliplar.js'));
+  else root.YI_FLU = factory(root.YI_GRAM);
+})(this, function (GRAM) {
   'use strict';
 
   const PHASES = [
@@ -988,7 +989,43 @@
 
   // Konular gerçek hayattaki durum ve konuşma işlevlerine göre; sıra: sık kullanılan ve rahat olunan yerden başla.
   // Dilbilgisi (she, geçmiş, olumsuz…) her konunun içinde, 4. aşamanın dönüşümlerinde çalışılır.
-  const ORDER = ['intro', 'want', 'food', 'travel', 'ask', 'day', 'plan', 'work', 'problem'];
+  const ORDER = [
+    'core',
+    'intro',
+    'want',
+    'food',
+    'travel',
+    'ask',
+    'day',
+    'plan',
+    'work',
+    'problem'
+  ];
+
+  // Temel yapılar (kaliplar.js): her cümle yapı (g), biçim (f: + - ?), kişi (who) ve CEFR etiketli.
+  // 4. aşama (Değiştir): aynı yapının başka bir biçimi, Türkçesiyle birlikte istenir
+  // ("olumsuz · O kahve içmez.") — biçimler arasındaki farkı kurmak.
+  if (GRAM)
+    RAW.push({
+      key: 'core',
+      emoji: '🧱',
+      title: 'Temel yapılar',
+      lines: [],
+      core: GRAM.STRUCTS.flatMap(S =>
+        S.lines.map(([f, who, en, tr, alt], i) => {
+          const pick = want => S.lines.find((l, j) => j !== i && want(l));
+          const nextF = { '+': '-', '-': '?', '?': '+' }[f];
+          const a = pick(l => l[0] === nextF) || pick(() => true);
+          const b = pick(l => l[0] === f && l[1] !== who) || pick(l => l !== a);
+          const tf = [a, b].map(l => ({
+            cmd: `${GRAM.FORM_NAME[l[0]]} · ${l[3]}`,
+            en: l[2],
+            alt: l[4] || []
+          }));
+          return { en, tr, alt: alt || [], g: S.g, f, who, cefr: S.cefr, tf };
+        })
+      )
+    });
   RAW.sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key));
 
   // Seviye cümle uzunluğundan: 2–3 kelime → 1, 4 → 2, 5 → 3, 6+ → 4 (bkz. TASARIM.md).
@@ -1001,13 +1038,16 @@
     key: t.key,
     emoji: t.emoji,
     title: t.title,
-    items: t.lines.map(([en, tr, ...tf]) => ({
-      id: t.key + ':' + slug(en),
-      lvl: levelOf(en),
-      en,
-      tr,
-      tf: tf.map(([cmd, to]) => ({ cmd, en: to }))
-    }))
+    items: t.core
+      ? t.core.map(x => Object.assign({ id: t.key + ':' + slug(x.en), lvl: levelOf(x.en) }, x))
+      : t.lines.map(([en, tr, ...tf]) => ({
+          id: t.key + ':' + slug(en),
+          lvl: levelOf(en),
+          en,
+          tr,
+          alt: [],
+          tf: tf.map(([cmd, to]) => ({ cmd, en: to, alt: [] }))
+        }))
   }));
 
   // Bir turun soruları: konunun cümleleri karışık; 4. aşamada her cümlenin dönüşümlerinden biri (güne göre değişir).
@@ -1016,13 +1056,15 @@
     const it = topic.items[phase === 4 ? k >> 1 : k];
     if (!it) return null;
     const base = { k, p: phase, t: topic.key, base: it.id, lvl: it.lvl, tr: it.tr };
-    if (phase !== 4) return Object.assign(base, { id: it.id, show: it.en, target: it.en });
+    if (phase !== 4)
+      return Object.assign(base, { id: it.id, show: it.en, target: it.en, alt: it.alt });
     const t = it.tf[k & 1];
     return Object.assign(base, {
       id: it.id + '>' + slug(t.en),
       show: it.en,
       cmd: t.cmd,
-      target: t.en
+      target: t.en,
+      alt: t.alt
     });
   }
 
@@ -1031,7 +1073,20 @@
   const WHERE = new Map();
   TOPICS.forEach(t =>
     t.items.forEach((it, i) => {
-      CATALOG.push({ id: it.id, lvl: it.lvl, topic: t.key, en: it.en });
+      CATALOG.push(
+        it.g
+          ? {
+              id: it.id,
+              lvl: it.lvl,
+              topic: t.key,
+              en: it.en,
+              g: it.g,
+              f: it.f,
+              who: it.who,
+              cefr: it.cefr
+            }
+          : { id: it.id, lvl: it.lvl, topic: t.key, en: it.en }
+      );
       WHERE.set(it.id, { t, i });
     })
   );
@@ -1088,6 +1143,7 @@
 
   return {
     PHASES,
+    GRAM,
     TOPICS,
     CATALOG,
     round,

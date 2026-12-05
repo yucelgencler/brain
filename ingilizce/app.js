@@ -380,28 +380,24 @@
     F = newRound(COACH_T, items[0].p, items, 0, [], 'coach');
     go();
   }
-  // Seviye testi: her basamakta aynı seviyeden CO.PB (4) cümle, Türkçeden söyleme
-  function placeItems(lvl, used) {
-    const ids = R.shuffle(
-      FL.CATALOG.filter(c => c.lvl === lvl && !used.has(c.id)).map(c => c.id),
-      rnd
-    ).slice(0, CO.PB);
-    ids.forEach(id => used.add(id));
-    return ids.map(id => FL.itemFor(id, 3));
+  // Seviye testi: temel yapılar sırayla; her yapıdan 3 cümle (olumlu, olumsuz, soru), Türkçeden söyleme.
+  const GRAM = FL.GRAM;
+  const STRUCT = Object.fromEntries(GRAM.STRUCTS.map(x => [x.g, x]));
+  function placeItems(st) {
+    const g = st.order[st.i] && st.order[st.i].g;
+    return FL.CATALOG.filter(c => c.g === g)
+      .slice(0, CO.PB)
+      .map(c => Object.assign(FL.itemFor(c.id, 3), { g, f: c.f, who: c.who }));
   }
   function beginPlace() {
-    const used = new Set();
-    const pst = CO.placeStart();
-    // Önce 3 çok kolay cümleyle ısınma (duy, tekrar et): kişisel tepki süresi ölçülür, seviyeye sayılmaz.
-    const warm = R.shuffle(
-      FL.CATALOG.filter(c => c.lvl === 1 && c.en.split(' ').length <= 3).map(c => c.id),
-      rnd
-    )
-      .slice(0, 3)
-      .map(id => Object.assign(FL.itemFor(id, 1), { warm: true }));
-    warm.forEach(x => used.add(x.base));
-    F = newRound(PLACE_T, 1, warm.concat(placeItems(pst.lvl, used)), 0, [], 'place');
-    Object.assign(F, { pst, used, pres: [], warm: [] });
+    const pst = CO.placeStart(GRAM.STRUCTS.map(x => ({ g: x.g, cefr: x.cefr })));
+    // Önce çok basit cümlelerle ısınma ("I play football."): duy ve tekrar et. Kişisel tepki süresi
+    // ölçülür, seviyeye sayılmaz.
+    const warm = GRAM.WARM.map(en => FL.CATALOG.find(c => c.en === en))
+      .filter(Boolean)
+      .map(c => Object.assign(FL.itemFor(c.id, 1), { warm: true }));
+    F = newRound(PLACE_T, 1, warm.concat(placeItems(pst)), 0, [], 'place');
+    Object.assign(F, { pst, pres: [], warm: [] });
     go();
   }
 
@@ -422,7 +418,7 @@
     if (!m.placed)
       main = `<section class="card coach-card">
           <p class="coach-h">👋 Önce seni tanıyayım</p>
-          <p class="muted">Yaklaşık 4–5 dakika. Önce 3 kolay cümleyi tekrar edeceksin (ısınma), sonra Türkçe cümleler gelecek, İngilizcesini söyleyeceksin. Kısa cümlelerden başlar, bildikçe uzar. Bilmediğinde “Bilmiyorum” de ya da sessiz kal; koç seviyeni buna göre belirler, bildiklerini yeniden öğretmez.</p>
+          <p class="muted">Yaklaşık 5–8 dakika. Önce “I play football.” gibi 3 basit cümleyi dinleyip tekrar edeceksin. Sonra Türkçe cümleler gelecek, İngilizcesini söyleyeceksin: temel yapılar (am/is/are, geniş zaman, şimdiki, geçmiş, gelecek…) olumlu, olumsuz ve soru biçimleriyle. Bilmediğinde “Bilmiyorum” de ya da sessiz kal. Koç neyi bildiğini, neyde zorlandığını yapı yapı çıkarır.</p>
           <button class="btn big ${head ? '' : 'primary glow'}" data-go="place">Seviye testine başla</button>
         </section>`;
     else {
@@ -487,6 +483,17 @@
         `<li><span>${name}</span><span class="bar s${i}"><i style="width:${total ? Math.round((ins.steps[i] / total) * 100) : 0}%"></i></span><b>${ins.steps[i]}</b></li>`
     ).join('');
     const ses = m.sessions.filter(x => x.lat != null);
+    // Yapı tablosu: her yapı × biçim
+    const GP = CO.gramProfile(m, FL.CATALOG);
+    const SYM = { iyi: '✓', iyi1: '✓', orta: '~', zor: '✗', zor1: '✗', yok: '·' };
+    const gramRows = GP.rows
+      .map(r => {
+        const S0 = STRUCT[r.g] || { name: r.g };
+        const cell = k =>
+          `<td class="c-${r.cells[k]}" title="${/1$/.test(r.cells[k]) ? 'ilk izlenim (az veri)' : r.cells[k]}">${SYM[r.cells[k]]}</td>`;
+        return `<tr><th><b>${esc(S0.name)}</b> <span class="muted small">${r.cefr}</span></th>${cell('+')}${cell('-')}${cell('?')}${cell('3s')}<td><button class="btn small ghost" data-focus="g:${r.g}">Çalış</button></td></tr>`;
+      })
+      .join('');
     const notes = [];
     if (!m.placed) notes.push('Henüz seviye testi yapılmadı.');
     if (ins.weakPhase)
@@ -533,9 +540,14 @@
       <h1>Durumum</h1>
       <section class="card">
         <p class="coach-h">Seviye ${m.level} <span class="muted small">· ${esc(LEVEL_NAME[m.level])}</span></p>
-        <p class="muted small">Tahmini seviye <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
+        <p class="muted small">${GP.cefr ? `Tahmini İngilizce seviyen <b>${cefrText(GP.cefr)}</b> (yapılara göre) · ` : ''}koç puanı <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
         <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">${lv.auto}/${lv.total} cümle otomatik · %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye'}</span></p>
         <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek. Türkçesinden söyleyebildiğin kelime: <b>${ins.known.length}</b>${ins.said.length ? ` (+${ins.said.length} yeni)` : ''}.</p>
+      </section>
+      <h2>Yapılar</h2>
+      <section class="card gram">
+        <p class="muted small">Türkçesinden kendin söylediklerine göre (duyup tekrar etmek sayılmaz). ✓ rahat · ~ ara sıra · ✗ zorlanıyorsun · · henüz yok. Soluk işaret: ilk izlenim, veri biriktikçe kesinleşir.</p>
+        <table class="gram-t"><thead><tr><th></th><th>olumlu</th><th>olumsuz</th><th>soru</th><th>he/she</th><th></th></tr></thead><tbody>${gramRows}</tbody></table>
       </section>
       <h2>Basamaklar</h2>
       <ul class="card steps-list">${steps}</ul>
@@ -549,12 +561,6 @@
       ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="muted small">Türkçesinden en az iki farklı günde doğru söylediklerin.</p><p class="chips">${chips(ins.known)}</p>`)}
       ${block('🆕', 'Yeni söylediklerin', ins.said.length, `<p class="muted small">Türkçesinden bir günde söyledin; başka bir gün de söyleyince "bildiğin" olur.</p><p class="chips">${chips(ins.said)}</p>`)}
       ${block('👂', 'Karşılaştıkların', ins.seenOnly.length, `<p class="muted small">Yalnızca duyup tekrar ettin ya da gördüğün cümlede hatırladın; henüz kendin çıkarmadın.</p><p class="chips">${chips(ins.seenOnly)}</p>`)}
-      ${block(
-        '🧩',
-        'Yapılar',
-        ins.easyStructs.length + ins.hardStructs.length,
-        `${ins.easyStructs.length ? `<p class="small"><b>Rahat:</b></p><p class="chips">${chips(ins.easyStructs.map(x => x.k + '…'))}</p>` : ''}${ins.hardStructs.length ? `<p class="small"><b>Zorlandığın:</b></p><p class="chips">${chips(ins.hardStructs.map(x => x.k + '…'))}</p>` : ''}`
-      )}
       <div class="actions"><button class="btn primary" data-go="coach" ${m.placed ? '' : 'hidden'}>Bugünkü antrenman</button><button class="btn" data-go="place">Seviye testini ${m.placed ? 'yeniden ' : ''}yap</button></div>`;
     $app
       .querySelectorAll('[data-go]')
@@ -706,7 +712,11 @@
           return draw();
         }
         const it = F.items[F.i];
-        F.heard = R.best(alts, it.target);
+        // Kabul edilen diğer söyleyişler (ör. going to / will): en iyi eşleşen hedef sayılır
+        F.heard = [it.target]
+          .concat(it.alt || [])
+          .map(t => R.best(alts, t))
+          .reduce((a, b) => (b.score > a.score ? b : a));
         // Seviye testi ne söyleyebildiğini ölçer: aynı anlamdaki yaygın söyleyişler de doğru sayılır.
         F.ok = F.heard.score >= 0.8 || (F.mode === 'place' && R.looseOk(alts, it.target));
         F.tries++;
@@ -759,7 +769,7 @@
     if (F.mode === 'place' && F.i >= F.items.length) {
       CO.placeBlock(F.pst, F.pres.slice(-CO.PB));
       if (F.pst.done) return finishPlace();
-      F.items.push(...placeItems(F.pst.lvl, F.used));
+      F.items.push(...placeItems(F.pst));
     }
     if (F.i >= F.items.length) return finish();
     saveResume();
@@ -799,7 +809,7 @@
         S.coach.base = Math.round(FL.median(F.warm));
     } else if (F.mode === 'place') {
       const fast = good && (micOn() ? lat != null && lat <= CO.fastMs(S.coach) : true);
-      F.pres.push({ ok: good, fast });
+      F.pres.push({ ok: good, fast, f: it.f, who: it.who });
     }
     save();
     return r;
@@ -884,8 +894,13 @@
     S.coach.placed = true;
     S.flu.resume = null;
     save();
+    S.coach.cefr = F.pst.cefr;
+    // Testte takıldığın cümleler henüz bilmediklerin: ertesi günü beklemeden ilk antrenmanda öne gelsin.
+    for (const x of F.log) if (!x.good && S.coach.items[x.id]) S.coach.items[x.id].due = today();
+    save();
     F.end = {
       lvl: F.pst.result,
+      cefr: F.pst.cefr,
       n: F.pres.length,
       ok: F.pres.filter(x => x.ok).length,
       sum: CO.placeSummary(F.pst)
@@ -895,7 +910,7 @@
     if (hands())
       TTS.say(
         F.end.lvl
-          ? `Seviye testi bitti. ${F.end.lvl}. seviyeden başlıyoruz.`
+          ? `Seviye testi bitti. Tahmini seviyen ${cefrText(F.end.cefr)}.`
           : 'Seviye testi bitti. Sıfırdan, dinleyip tekrar ederek başlıyoruz.',
         false,
         null,
@@ -941,22 +956,34 @@
 
   function renderPlaceEnd() {
     const e = F.end;
+    const mark = ok => (ok ? '<b class="ok-t">✓</b>' : '<b class="bad-t">✗</b>');
+    const tested = new Set(e.sum.map(b => b.g));
+    const rows = GRAM.STRUCTS.map(S0 => {
+      const b = e.sum.find(x => x.g === S0.g);
+      const cells = b
+        ? b.forms
+            .map(
+              x =>
+                `<span>${GRAM.FORM_NAME[x.f]}${x.who === '3s' ? ' (he/she)' : ''} ${mark(x.ok)}</span>`
+            )
+            .join('')
+        : '<span class="muted small">henüz denenmedi</span>';
+      return `<li class="${b ? (b.pass ? 'pass' : 'fail') : 'skip'}"><span><b>${esc(S0.name)}</b> <span class="muted small">${S0.cefr}</span></span><span class="forms">${cells}</span></li>`;
+    }).join('');
     $app.innerHTML = `
       <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <section class="card done">
         <p class="muted">Seviye testi bitti</p>
-        <p class="big">${e.lvl ? `Başlangıç: ${e.lvl}. seviye` : 'Başlangıç: sıfırdan'}</p>
-        <p>${e.lvl ? esc(LEVEL_NAME[e.lvl]) : 'Türkçesinden henüz kurabildiğin cümle olmadı. Kısa kalıpları önce dinleyip tekrar ederek öğreneceğiz; bildikçe kendin kurmaya geçeceksin.'}</p>
-        <ul class="place-sum">${(e.sum || [])
-          .map(
-            x =>
-              `<li><span>${x.lvl}. seviye <span class="muted small">· ${esc(LEVEL_NAME[x.lvl])}</span></span><b>${x.ok}/${x.n} doğru</b><span class="muted small">${x.fast} hızlı</span></li>`
-          )
-          .join('')}</ul>
-        <p class="muted small">Seviyeler cümle uzunluğudur, İngilizce seviyen (A1, A2…) değil. Türkçesinden ${e.n} cümlenin ${e.ok} tanesini doğru söyledin.${e.ok ? ' Bildiklerin doğru basamağa yazıldı: hızlı söylediklerin "Otomatik", yavaş söylediklerin "Çıkarabiliyor" olarak.' : ''} Seviye her cevabınla güncellenir.</p>
+        <p class="big">${e.lvl ? `Tahmini: ${cefrText(e.cefr)}` : 'Başlangıç: sıfırdan'}</p>
+        <p class="muted small">${e.lvl ? 'Yapılara göre tahmin; resmî sınav sonucu değil. Her antrenmanla güncellenir.' : 'Türkçesinden henüz kurabildiğin cümle olmadı. Basit cümleleri önce dinleyip tekrar ederek öğreneceğiz; bildikçe kendin kurmaya geçeceksin.'}</p>
+        <ul class="gram-sum">${rows}</ul>
+        <p class="muted small">Türkçesinden ${e.n} cümlenin ${e.ok} tanesini doğru söyledin${tested.size < GRAM.STRUCTS.length ? '; zorlandığın yerden sonraki yapılar denenmedi, antrenmanda sırası gelince ölçülecek' : ''}. Antrenman zorlandığın yapılardan ve ${Math.max(1, e.lvl)}. seviye cümlelerden başlar.</p>
         <button class="btn big primary glow" data-e="start">Bugünkü antrenmana başla</button>
       </section>`;
     $app.querySelector('[data-e="start"]').onclick = () => beginCoach();
+  }
+  function cefrText(c) {
+    return c ? (c.band === 'A0' ? 'A1 altı' : c.band + (c.plus ? '+' : '')) : '—';
   }
 
   function draw() {
@@ -1025,7 +1052,7 @@
     const pct = Math.round((F.i / F.items.length) * 100);
     $app.innerHTML = `
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
-        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? (F.items[F.i] && F.items[F.i].warm ? `ısınma · ${F.i + 1}/3` : `${F.pst.lvl}. seviye · ${F.i + 1}`) : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
+        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? (F.items[F.i] && F.items[F.i].warm ? `ısınma · ${F.i + 1}/3` : `${F.pst.i + 1}/${F.pst.order.length} · ${esc((STRUCT[F.items[F.i] && F.items[F.i].g] || {}).name || '')}`) : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
         <button class="btn ghost fs-btn" data-fx="fs" aria-label="Yazı boyu: ${FS_NAME[S.settings.fs || 1]}">A<small>${(S.settings.fs || 1) > 1 ? '+'.repeat(FS.indexOf(S.settings.fs)) : ''}</small></button></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <section class="flu-stage" aria-live="polite">
