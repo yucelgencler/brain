@@ -1,3 +1,5 @@
+> Not: Bu rapor, bölümün geniş hâli için hazırlandı. Bölüm sonra kullanıcıyla birlikte yalnız hızlı konuşmaya (akıcılık) sadeleştirildi; ilkeler aynı, uygulama için bkz. [YONTEM.md](YONTEM.md).
+
 # Yolda İngilizce: en iyi öğrenme yöntemi (kanıt raporu)
 
 ## 1. Kısa cevap

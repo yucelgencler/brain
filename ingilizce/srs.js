@@ -1,116 +1,13 @@
-// Yolda İngilizce — aralıklı tekrar ve cümle karşılaştırma (arayüzden bağımsız, test edilebilir).
+// Hızlı konuşma — söylenen cümleyi hedefle karşılaştırma ve küçük yardımcılar (arayüzden bağımsız, test edilebilir).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.YI_SRS = factory();
 })(this, function () {
   'use strict';
 
-  // Kutu numarası → kaç gün sonra tekrar. Doğru bildikçe kart bir üst kutuya çıkar.
-  const DAYS = [0, 1, 3, 7, 14, 30, 60, 120];
-  const MAXBOX = DAYS.length - 1;
-
   function dayOf(ms) {
     const off = new Date(ms).getTimezoneOffset() * 60000;
     return Math.floor((ms - off) / 86400000);
-  }
-
-  function fresh(today) {
-    return { box: 0, due: today, seen: 0, lapses: 0, met: false };
-  }
-
-  // Yeni kartla tanışıldı: aynı oturumda ilk yoklama yapılacak.
-  function meet(st, today) {
-    return Object.assign(fresh(today), st, { met: true, due: today });
-  }
-
-  // Ön denemede doğrudan bildi: öğretmeye gerek yok, bir hafta sonra yoklanır.
-  function known(st, today) {
-    return Object.assign(fresh(today), st, { met: true, box: 3, due: today + DAYS[3], seen: 1 });
-  }
-
-  // Doğru: bir üst kutu, aralık uzar. Yanlış: başa döner, bugün yeniden sorulur.
-  function grade(st, ok, today) {
-    const s = Object.assign(fresh(today), st, { met: true });
-    s.seen++;
-    if (ok) {
-      s.box = Math.min(s.box + 1, MAXBOX);
-      s.due = today + DAYS[s.box];
-    } else {
-      if (s.box > 0) s.lapses++;
-      s.box = 0;
-      s.due = today;
-    }
-    return s;
-  }
-
-  // Ölçüt: hiç notlanmamış yeni kart aynı gün 2 kez doğru hatırlanmalı; daha önce görülmüş kart için 1 yeter.
-  function needHits(st) {
-    return !st || !st.seen ? 2 : 1;
-  }
-
-  // Hangi alıştırma? Yeni → tanış. Sana söylenen → dinle ve anla.
-  // Senin söyleyeceğin: ilk yoklamada kelimeleri diz, sonra Türkçesinden kendin söyle.
-  // Sana söylenen kart oturunca: Türkçe anlam yerine doğru İngilizce cevabı seç.
-  function exercise(card, st) {
-    if (!st || !st.met) return 'meet';
-    // Sana söylenen: ilk yoklamada anlamı seç; sonra duyduğunu aynen tekrar et ya da kendi cevabını ver.
-    if (card.who === 'them') {
-      if (st.box === 0) return 'hear';
-      return st.box >= 2 && card.reply ? 'reply' : 'echo';
-    }
-    return st.box === 0 ? 'build' : 'say';
-  }
-
-  // "Söyle" alıştırmasında ipucu: önce Türkçe çeviri, sonra durum, en sonda karşı tarafın İngilizce sözü.
-  // Türkçe ipucu böylece adım adım geri çekilir; hedef İngilizce → anlam yolunu kurmak.
-  function cueMode(card, st) {
-    const b = st ? st.box : 0;
-    if (b >= 3 && card.cue) return 'cue';
-    if (b >= 2 && card.sit) return 'sit';
-    return 'tr';
-  }
-
-  // Bugünkü tur: vadesi gelen tekrarlar + sınırlı sayıda yeni kart (sıralı).
-  // prefer ('me' | 'them'): sıradaki yeni kartlar arasında zayıf beceriye ait olanlar öne alınır;
-  // sahne sırası bozulmasın diye yalnız yakın adaylar (2 × newLimit) içinde.
-  function plan(cards, states, today, newLimit, maxReview, prefer) {
-    const review = [],
-      cand = [];
-    for (const c of cards) {
-      const st = states[c.id];
-      if (st && st.met) {
-        if (st.due <= today) review.push(c);
-      } else if (cand.length < newLimit * (prefer ? 2 : 1)) cand.push(c);
-    }
-    const fresh = prefer
-      ? cand
-          .filter(c => c.who === prefer)
-          .concat(cand.filter(c => c.who !== prefer))
-          .slice(0, newLimit)
-      : cand;
-    review.sort(
-      (a, b) => states[a.id].due - states[b.id].due || states[a.id].box - states[b.id].box
-    );
-    return {
-      review: review.slice(0, maxReview || 40).map(c => c.id),
-      fresh: fresh.map(c => c.id)
-    };
-  }
-
-  function counts(cards, states, today) {
-    let due = 0,
-      known = 0,
-      met = 0,
-      tomorrow = 0;
-    for (const c of cards) {
-      const st = states[c.id];
-      if (!st || !st.met) continue;
-      met++;
-      if (st.box >= 1) known++;
-      if (st.due <= today) due++;
-      if (st.due <= today + 1) tomorrow++;
-    }
-    return { due, known, met, tomorrow, total: cards.length };
   }
 
   // ---- cümle karşılaştırma (konuşma tanıma sonucu ↔ hedef)
@@ -272,89 +169,11 @@
     }
     return a;
   }
-  // Kelime kartları: sırası asıl cümleyle aynı çıkmasın.
-  function tiles(en, rnd) {
-    const w = words(en);
-    if (w.length < 2) return w;
-    let s = shuffle(w, rnd);
-    for (let k = 0; k < 5 && s.join(' ') === w.join(' '); k++) s = shuffle(w, rnd);
-    if (s.join(' ') === w.join(' ')) s = w.slice(1).concat(w[0]);
-    return s;
-  }
-  function sameOrder(placed, en) {
-    return placed.join(' ') === words(en).join(' ');
-  }
-  // Dinle-anla seçenekleri: doğru anlam + farklı anlamlı 3 çeldirici (önce aynı sahneden).
-  function options(card, pool, rnd, k) {
-    k = k || 4;
-    const seen = new Set([card.tr]);
-    const out = [card.tr];
-    const same = shuffle(
-      pool.filter(c => c.scene === card.scene),
-      rnd
-    );
-    const other = shuffle(
-      pool.filter(c => c.scene !== card.scene),
-      rnd
-    );
-    for (const c of same.concat(other)) {
-      if (out.length >= k) break;
-      if (!seen.has(c.tr)) {
-        seen.add(c.tr);
-        out.push(c.tr);
-      }
-    }
-    return shuffle(out, rnd);
-  }
-
-  // "Ne cevap verirsin?" şıkları: doğru cevap + aynı sahnede senin söyleyeceğin başka cümleler.
-  // Doğru sayılan öteki cevaplar çeldirici olmaz.
-  function replyOptions(card, pool, rnd, k) {
-    k = k || 4;
-    const ok = new Set(card.reply);
-    const out = [card.reply[0]];
-    const same = shuffle(
-      pool.filter(c => c.scene === card.scene),
-      rnd
-    );
-    const other = shuffle(
-      pool.filter(c => c.scene !== card.scene),
-      rnd
-    );
-    for (const c of same.concat(other)) {
-      if (out.length >= k) break;
-      if (!ok.has(c.en) && !out.includes(c.en)) out.push(c.en);
-    }
-    return shuffle(out, rnd);
-  }
-
   function streak(s, today) {
     s = s || { last: -1, n: 0 };
     if (s.last === today) return s;
     return { last: today, n: s.last === today - 1 ? s.n + 1 : 1 };
   }
 
-  return {
-    DAYS,
-    dayOf,
-    meet,
-    known,
-    grade,
-    exercise,
-    needHits,
-    cueMode,
-    replyOptions,
-    plan,
-    counts,
-    match,
-    best,
-    words,
-    tokens: flat,
-    rng,
-    shuffle,
-    tiles,
-    sameOrder,
-    options,
-    streak
-  };
+  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak };
 });

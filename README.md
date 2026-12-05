@@ -38,9 +38,9 @@ Hiçbir seviye kilitli değil; istediğin yerden başlayabilirsin. İlerlemen ya
 
 Modeller gerçek beyni bire bir taklit etmez; fikirleri kendi ellerinle görebilmen için sadeleştirilmiştir. Her seviye neyi basitleştirdiğini açıkça yazar.
 
-## Ayrı bölüm: Yolda İngilizce
+## Ayrı bölüm: Hızlı konuşma (İngilizce)
 
-[`ingilizce/`](https://yucelgencler.github.io/brain/ingilizce/) seyahatte ve fuarda işe yarayan İngilizce kalıpları öğretir. Aynı ilkelerle çalışır: önce hatırlamaya çalış, unutmak üzereyken tekrar et, her gün az çalış. Kursun geri kalanından bağımsızdır.
+[`ingilizce/`](https://yucelgencler.github.io/brain/ingilizce/) bildiğin İngilizce cümleleri hızlı ve kolay çıkarmayı çalıştırır: cümle gelir, sesli söylersin, mikrofon kontrol eder; yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin. Dört aşama (ısın, hatırla, Türkçesinden çıkar, değiştir), dokuz gerçek hayat konusu, kaldığın yerden devam ve başka cihaza taşıma bağlantısı. Yöntem: [YONTEM.md](ingilizce/YONTEM.md). Kursun geri kalanından bağımsızdır.
 
 ## Kendi bilgisayarında açmak
 
