@@ -695,3 +695,12 @@ label.switch {
   padding: 0.45rem 0.9rem;
   margin-top: 0.7rem;
 }
+.reset-box {
+  border: 1px solid var(--bad);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+  margin-top: 0.6rem;
+}
+.reset-box p {
+  margin: 0.3rem 0;
+}

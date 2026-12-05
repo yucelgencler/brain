@@ -1093,7 +1093,7 @@
     const opt = (v, l, val) =>
       `<option value="${v}" ${String(val) === String(v) ? 'selected' : ''}>${l}</option>`;
     $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Konular</a></header>
+      <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <h1>Ayarlar</h1>
       <section class="card form">
         <label class="switch"><input type="checkbox" id="sMic" ${S.settings.mic ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎤 Sesimi mikrofondan alıp kontrol et</label>
@@ -1112,7 +1112,13 @@
         <button class="btn" id="sTry">▶ Dene</button>
       </section>
       <section class="card form">
-        <button class="btn bad ghost" id="sReset">İlerlemeyi sıfırla</button>
+        <button class="btn bad ghost" id="sReset">🗑 Her şeyi sıfırla</button>
+        <div class="reset-box" id="sResetBox" hidden>
+          <p><b>Her şey silinsin mi?</b></p>
+          <p class="small">Silinecekler: seviyen ve seviye testi sonucu, bütün cümle kayıtları, bildiğin ve zayıf kelimeler, antrenman geçmişi, seri, kaldığın yer.</p>
+          <p class="small muted">Ayarların (yazı boyu, ses, hız, mikrofon, eller serbest) kalır. Bu işlem geri alınamaz.</p>
+          <div class="actions"><button class="btn bad" id="sResetYes">Evet, her şeyi sıfırla</button><button class="btn" id="sResetNo">Vazgeç</button></div>
+        </div>
       </section>`;
     const g = id => document.getElementById(id);
     g('sMic').onchange = e => {
@@ -1142,16 +1148,21 @@
       save();
     };
     g('sTry').onclick = () => TTS.say('Could I have a cup of tea, please?');
-    let armed = false;
-    g('sReset').onclick = e => {
-      if (!armed) {
-        armed = true;
-        e.target.textContent = 'Emin misin? Bütün ilerleme silinir — bir daha bas';
-        return;
-      }
+    // Sıfırlama: önce ne silineceği gösterilir, onaylanınca silinir (ayarlar kalır).
+    g('sReset').onclick = () => {
+      g('sReset').hidden = true;
+      g('sResetBox').hidden = false;
+    };
+    g('sResetNo').onclick = () => {
+      g('sResetBox').hidden = true;
+      g('sReset').hidden = false;
+    };
+    g('sResetYes').onclick = () => {
+      MIC.stop();
+      F = null;
       S = blank({ settings: S.settings });
       save();
-      toast('Sıfırlandı.');
+      toast('Her şey sıfırlandı. Seviye testiyle yeniden başlayabilirsin.');
       location.hash = '';
     };
   }
