@@ -1694,6 +1694,8 @@
       lat: null,
       msg: '',
       ok: null,
+      tries: 0,
+      firstOk: null,
       seq: (F.seq || 0) + 1
     });
     const seq = F.seq;
@@ -1736,6 +1738,8 @@
         const it = F.items[F.i];
         F.heard = R.best(alts, it.target);
         F.ok = F.heard.score >= 0.8;
+        F.tries++;
+        if (F.firstOk == null) F.firstOk = F.ok;
         fluReveal();
       },
       ts => {
@@ -1745,19 +1749,22 @@
     render();
   }
 
+  // Yeşil: kısa bir an gösterip sonrakine geç. Kırmızı: doğrusunu dinlet, sonra yeniden dinle (en çok 3 deneme).
   function fluReveal() {
     const it = F.items[F.i];
+    const seq = F.seq;
     F.stage = 'result';
     render();
-    if (F.ok && !F.help) {
-      const seq = F.seq;
-      setTimeout(() => F && F.seq === seq && fluNext(), 900);
-    } else TTS.say(it.target);
+    if (F.ok) return setTimeout(() => F && F.seq === seq && fluNext(), F.tries > 1 ? 1200 : 900);
+    TTS.say(it.target, false, () => {
+      if (F && F.seq === seq && F.stage === 'result' && micOn() && F.tries < 3) fluListen();
+    });
   }
 
   function fluNext(markOk) {
     const it = F.items[F.i];
-    const ok = markOk != null ? markOk : !!F.ok;
+    // İstatistikte ilk denemede yeşil olan sayılır; sonradan yeşile dönen "yardımlı" kaydedilir.
+    const ok = markOk != null ? markOk : !!F.firstOk;
     F.res.push({ id: it.id, ok: ok && !F.help, lat: F.help ? null : F.lat });
     MIC.stop();
     F.i++;
@@ -1853,9 +1860,10 @@
     let stage;
     if (res)
       stage = `${F.phase >= 3 ? `<p class="flu-cue">${esc(F.phase === 3 ? it.tr : it.show)}${F.phase === 4 ? ` <span class="tag">${esc(it.cmd)}</span>` : ''}</p>` : ''}
-        <p class="flu-text ${F.ok ? 'ok' : ''}">${esc(it.target)}</p>
-        ${F.heard && !F.ok ? `<p class="diff">${diffHtml(F.heard)}</p>` : ''}
-        ${F.ok && !F.help ? '<p class="verdict ok">✓</p>' : ''}`;
+        <p class="flu-text ${F.ok ? 'ok' : F.heard ? 'bad' : ''}">${esc(it.target)}</p>
+        ${F.heard ? `<p class="flu-mark ${F.ok ? 'ok' : 'bad'}" aria-label="${F.ok ? 'doğru' : 'tekrar'}">${F.ok ? '✓' : '✗'}</p>` : ''}
+        ${F.heard && !F.ok ? `<p class="diff">${diffHtml(F.heard)}</p><p class="muted small">Duyduğum: “${esc(F.heard.said)}”</p>` : ''}
+        ${F.heard && !F.ok && !F.listening && F.tries >= 3 ? '<p class="muted small">Sorun değil. Doğrusunu bir kez daha dinle, sonra geç.</p>' : ''}`;
     else if (F.phase === 1)
       stage = `<p class="flu-text flu-in">${esc(it.show)}</p><p class="muted small">${F.stage === 'show' ? 'Dinle…' : 'Şimdi sen söyle'}</p>`;
     else if (F.phase === 2)
@@ -1872,7 +1880,7 @@
         ? `<div class="actions center">${play(it.target, 'Dinle')}${playSlow(it.target)}</div>`
         : '';
     const status = F.listening
-      ? '<p class="listen-now">🎙 Dinliyorum…</p>'
+      ? `<p class="listen-now">🎙 ${F.stage === 'result' ? 'Şimdi tekrar söyle…' : 'Dinliyorum…'}</p>`
       : F.msg
         ? `<p class="msg">${esc(F.msg)}</p>`
         : '';
@@ -1922,6 +1930,10 @@
     on('back', () => {
       // Geri getir: yardım sayılır (o cümle bu turda "yardımlı" kaydedilir), ceza yok.
       F.help = true;
+      if (F.stage === 'result' && micOn()) {
+        if (!MIC.busy) fluListen(); // kırmızıdan sonra bir daha dene
+        return;
+      }
       MIC.stop();
       if (F.stage === 'result') {
         F.stage = 'wait';

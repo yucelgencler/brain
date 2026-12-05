@@ -1190,3 +1190,18 @@ a.story-box:hover {
   justify-content: center;
   margin: 0.8rem 0 0.2rem;
 }
+.flu-text.bad {
+  color: var(--ink);
+}
+.flu-mark {
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1;
+  margin: 0.2rem 0;
+}
+.flu-mark.ok {
+  color: var(--ok);
+}
+.flu-mark.bad {
+  color: var(--bad);
+}
