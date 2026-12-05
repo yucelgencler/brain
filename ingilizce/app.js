@@ -25,7 +25,7 @@
     const f = r.flu || {};
     return {
       v: 1,
-      settings: Object.assign({ rate: 0.9, voice: '', mic: true }, r.settings),
+      settings: Object.assign({ rate: 0.9, voice: '', mic: true, fs: 1, hands: false }, r.settings),
       flu: {
         sel: f.sel && topicOf(f.sel.topic) ? f.sel : null,
         hist: (f.hist || []).filter(x => topicOf(x.topic)),
@@ -51,7 +51,55 @@
     }
   }
   let S = load();
+  // Yazı boyu: koşu bandında, uzaktan okunabilsin diye tur ekranı büyür (cümle, satırlar, düğmeler).
+  const FS = [1, 1.3, 1.6];
+  const FS_NAME = { 1: 'Normal', 1.3: 'Büyük', 1.6: 'Çok büyük' };
+  const applyFs = () => document.documentElement.style.setProperty('--fs', S.settings.fs || 1);
+  applyFs();
   const hist = () => S.flu.hist;
+
+  // ---------------- Eller serbest: ekrana bakmadan, dokunmadan (araba, koşu bandı)
+  // İpuçları sesli, sonuç kısa bir tonla; kırmızıda doğrusu okunur, 3 denemeden sonra kendiliğinden geçer;
+  // ses gelmezse bir kez daha dinler; tur bitince sonucu söyler ve yeni tura geçer; ekran kararmaz.
+  const hands = () => !!S.settings.hands && micOn();
+  let AC = null;
+  function tone(ok) {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      const o = AC.createOscillator(),
+        g = AC.createGain(),
+        t = AC.currentTime;
+      o.type = 'sine';
+      o.frequency.setValueAtTime(ok ? 880 : 220, t);
+      if (ok) o.frequency.setValueAtTime(1320, t + 0.09);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (ok ? 0.22 : 0.35));
+      o.connect(g).connect(AC.destination);
+      o.start(t);
+      o.stop(t + 0.4);
+    } catch (e) {
+      /* ses çalınamadı; görsel sonuç yeter */
+    }
+  }
+  let wake = null;
+  async function keepAwake(on) {
+    try {
+      if (on && !wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+      if (!on && wake) {
+        await wake.release();
+        wake = null;
+      }
+    } catch (e) {
+      wake = null;
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && F && hands()) {
+      wake = null;
+      keepAwake(true);
+    }
+  });
 
   // ---------------- ses: okuma
   // iPhone uygulamasında (Capacitor) dinleme ve okuma telefonun kendi motoruyla yapılır:
@@ -78,37 +126,35 @@
         null
       );
     },
-    say(text, slow, onend) {
+    say(text, slow, onend, lang) {
       if (!this.ok || !text) {
         if (onend) setTimeout(onend, 300);
         return;
       }
+      const tr = lang === 'tr';
       if (NTTS) {
         const end = () => onend && onend();
-        this.seq = (this.seq || 0) + 1;
-        const my = this.seq;
         NTTS.stop()
           .catch(() => {})
           .then(() =>
             NTTS.speak({
               text,
-              lang: 'en-US',
-              rate: S.settings.rate * (slow ? 0.7 : 1),
+              lang: tr ? 'tr-TR' : 'en-US',
+              rate: tr ? 1 : S.settings.rate * (slow ? 0.7 : 1),
               category: 'playback'
             })
           )
-          .then(end, end)
-          .finally(() => {
-            if (this.seq === my) this.seq = my;
-          });
+          .then(end, end);
         return;
       }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
-      const v = this.voice();
+      const v = tr
+        ? speechSynthesis.getVoices().find(x => /^tr[-_]/i.test(x.lang)) || null
+        : this.voice();
       if (v) u.voice = v;
-      u.lang = v ? v.lang : 'en-US';
-      u.rate = S.settings.rate * (slow ? 0.7 : 1);
+      u.lang = v ? v.lang : tr ? 'tr-TR' : 'en-US';
+      u.rate = tr ? 1 : S.settings.rate * (slow ? 0.7 : 1);
       if (onend) u.onend = u.onerror = onend;
       speechSynthesis.speak(u);
     }
@@ -269,6 +315,7 @@
   let F = null; // süren tur
   window.addEventListener('hashchange', () => {
     if (route().name !== 'run') {
+      keepAwake(false);
       F = null;
       MIC.stop();
       TTS.cancel();
@@ -340,11 +387,25 @@
       <header class="top"><h1>Hızlı konuşma</h1><a class="btn icon" href="#ayar" aria-label="Ayarlar">⚙</a></header>
       <p class="muted lead">Bildiğin İngilizce cümleleri hızlı ve kolay çıkarmak için. Cümle gelir, sen söylersin: yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin.</p>
       ${resume}
+      ${
+        MIC.ok
+          ? `<label class="card hands ${S.settings.hands ? 'on' : ''}"><input type="checkbox" id="hHands" ${S.settings.hands ? 'checked' : ''} />
+          <span><b>🎧 Eller serbest</b><span class="muted small">Ekrana bakmadan, dokunmadan: ipuçları sesli, sonuç tonla, tur kendiliğinden akar. Koşu bandı, yürüyüş.</span></span></label>`
+          : ''
+      }
       <h2>${rt ? 'Ya da bugün başka bir konu' : 'Bugün hangi konu?'}</h2>
       <div class="tgrid">${cards}</div>
       <p class="muted small center">${doneToday ? `Bugün ${doneToday} tur · ` : ''}${st ? `🔥 ${st} gün üst üste · ` : ''}Günde 1–2 tur, 3–4 dakika yeter.</p>
       ${micOn() ? '' : `<p class="muted small center">${MIC.ok ? '🎤 Mikrofonla kontrol kapalı · <a href="#ayar">Aç</a>' : 'Bu tarayıcı konuşmayı tanımıyor; telefonda Chrome ya da Safari tanır.'}</p>`}
       <nav class="foot" aria-label="Diğer"><a href="#ayar">Ayarlar</a></nav>`;
+    const hh = document.getElementById('hHands');
+    if (hh)
+      hh.onchange = e => {
+        S.settings.hands = e.target.checked;
+        if (S.settings.hands) S.settings.mic = true; // eller serbest mikrofonla çalışır
+        save();
+        render();
+      };
   }
 
   // ---------------- konu: aşamalar ve cümleler
@@ -426,10 +487,13 @@
       tries: 0,
       firstOk: null,
       listening: false,
+      quiet: 0,
       seq: (F.seq || 0) + 1
     });
     const seq = F.seq;
     const alive = () => F && F.seq === seq;
+    if (F.paused) return draw();
+    if (hands()) keepAwake(true);
     draw();
     if (F.phase === 1) TTS.say(it.show, false, () => alive() && cue());
     else if (F.phase === 2) {
@@ -439,10 +503,28 @@
         const left = Math.max(500, FL.showMs(it.show) - (performance.now() - t));
         setTimeout(() => alive() && F.stage === 'show' && cue(), left);
       });
+    } else if (hands()) {
+      if (F.phase === 3) TTS.say(it.tr, false, () => alive() && cue(), 'tr');
+      else
+        TTS.say(
+          it.show,
+          false,
+          () => alive() && TTS.say(it.cmd, false, () => alive() && cue(), 'tr')
+        );
     } else setTimeout(() => alive() && cue(), 400);
   }
 
   // İpucu bitti: süre başlar; mikrofon açıksa dinlemeye geçer.
+  function pauseRun() {
+    F.paused = true;
+    F.seq++;
+    F.listening = false;
+    MIC.stop();
+    TTS.cancel();
+    F.msg = 'Duraklatıldı';
+    draw();
+  }
+
   function cue() {
     F.t0 = performance.now();
     F.stage = F.phase === 2 ? 'hidden' : 'wait';
@@ -459,6 +541,13 @@
         if (!F || F.seq !== seq) return;
         F.listening = false;
         if (err) {
+          if (err === 'no-speech' && hands() && !F.paused) {
+            F.quiet++;
+            if (F.quiet < 2) return listen();
+            F.help = true;
+            tone(false);
+            return setTimeout(() => F && F.seq === seq && next(false), 600);
+          }
           F.msg =
             err === 'no-speech'
               ? 'Ses gelmedi. 🎤 ile tekrar dene.'
@@ -485,10 +574,19 @@
     const seq = F.seq;
     F.stage = 'result';
     draw();
+    if (hands()) tone(F.ok);
     if (F.ok) return setTimeout(() => F && F.seq === seq && next(), F.tries > 1 ? 1200 : 900);
-    TTS.say(it.target, false, () => {
-      if (F && F.seq === seq && F.stage === 'result' && micOn() && F.tries < 3) listen();
-    });
+    setTimeout(
+      () =>
+        F &&
+        F.seq === seq &&
+        TTS.say(it.target, false, () => {
+          if (!F || F.seq !== seq || F.stage !== 'result' || F.paused) return;
+          if (micOn() && F.tries < 3) listen();
+          else if (hands()) setTimeout(() => F && F.seq === seq && next(), 700);
+        }),
+      hands() ? 350 : 0
+    );
   }
 
   // İstatistikte ilk denemede yeşil olan sayılır; sonradan yeşile dönen "yardımlı" kaydedilir.
@@ -529,6 +627,21 @@
     };
     F.stage = 'end';
     renderEnd();
+    if (hands()) {
+      const t = F.topic,
+        p = F.end.sug > F.phase ? F.end.sug : F.phase,
+        seq = F.seq;
+      TTS.say(
+        `Tur bitti. ${n} cümleden ${ok} tanesi ilk seferde doğru.${p > F.phase ? ' Sıradaki aşamaya geçiyoruz.' : ''} Yeni tur beş saniye sonra başlıyor.`,
+        false,
+        () =>
+          setTimeout(
+            () => F && F.seq === seq && F.stage === 'end' && !F.paused && begin(t.key, p),
+            5000
+          ),
+        'tr'
+      );
+    }
   }
 
   function renderEnd() {
@@ -546,10 +659,18 @@
         <div class="actions center">
           ${up ? `<button class="btn primary glow" data-e="up">${e.sug}. aşamaya geç</button>` : ''}
           <button class="btn ${up ? '' : 'primary glow'}" data-e="again">Bir tur daha</button>
+          ${hands() ? '<button class="btn" data-e="stop">⏸ Yeni turu başlatma</button>' : ''}
           <a class="btn ghost" href="#">Başka konu</a>
         </div>
       </section>`;
     $app.querySelector('[data-e="again"]').onclick = () => begin(t.key, p);
+    const stop = $app.querySelector('[data-e="stop"]');
+    if (stop)
+      stop.onclick = () => {
+        F.paused = true;
+        TTS.cancel();
+        stop.remove();
+      };
     const u = $app.querySelector('[data-e="up"]');
     if (u) u.onclick = () => begin(t.key, e.sug);
   }
@@ -599,7 +720,11 @@
     const showBar = F.phase === 2 && F.stage === 'show';
     const showSound = res || F.phase === 1;
     let bar;
-    if (selfCheck)
+    if (hands())
+      bar = F.paused
+        ? `<a class="btn" href="#">Bitir</a><button class="btn primary" data-fx="resume">▶ Devam</button>`
+        : `<button class="btn" data-fx="pause">⏸ Durdur</button><button class="btn" data-fx="skip">Sonraki →</button>`;
+    else if (selfCheck)
       bar = `<button class="btn bad" data-fx="no">✗ Değil</button><button class="btn primary" data-fx="yes">✓ Doğru</button>`;
     else if (res)
       bar = `<button class="btn" data-fx="back">↺ Bir daha</button><button class="btn primary" data-fx="next">Sonraki →</button>`;
@@ -616,7 +741,8 @@
     const pct = Math.round((F.i / F.items.length) * 100);
     $app.innerHTML = `
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
-        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}</span></header>
+        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}</span>
+        <button class="btn ghost fs-btn" data-fx="fs" aria-label="Yazı boyu: ${FS_NAME[S.settings.fs || 1]}">A<small>${(S.settings.fs || 1) > 1 ? '+'.repeat(FS.indexOf(S.settings.fs)) : ''}</small></button></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <section class="flu-stage" aria-live="polite">
         <p class="flu-cue">${cue}</p>
@@ -630,6 +756,11 @@
     const q = a => $app.querySelector(`[data-fx="${a}"]`);
     const on = (a, f) => q(a) && (q(a).onclick = f);
     on('next', () => next());
+    on('pause', () => pauseRun());
+    on('resume', () => {
+      F.paused = false;
+      start();
+    });
     on('skip', () => {
       F.help = true;
       next(false);
@@ -637,6 +768,12 @@
     on('yes', () => next(true));
     on('no', () => next(false));
     on('mic', () => listen());
+    on('fs', () => {
+      S.settings.fs = FS[(FS.indexOf(S.settings.fs || 1) + 1) % FS.length];
+      save();
+      applyFs();
+      draw();
+    });
     on('said', () => {
       F.lat = performance.now() - F.t0;
       if (F.phase === 1) return next(true); // ısınmada tekrar etmek yeter, işaretleme yok
@@ -689,10 +826,14 @@
       <h1>Ayarlar</h1>
       <section class="card form">
         <label class="switch"><input type="checkbox" id="sMic" ${S.settings.mic ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎤 Sesimi mikrofondan alıp kontrol et</label>
+        <label class="switch"><input type="checkbox" id="sHands" ${S.settings.hands ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎧 Eller serbest (ekrana bakmadan, dokunmadan)</label>
         <p class="muted small">${MIC.ok ? 'Konuşma tanımayı tarayıcı yapar; Chrome’da ses Google’ın sunucusuna gider. Kapalıyken söyleyip “Söyledim”e basarsın.' : 'Bu tarayıcı konuşmayı tanımıyor (telefonda Chrome ya da Safari tanır).'}</p>
         ${NATIVE ? '<p class="muted small">Okuma telefonun İngilizce sesiyle yapılır.</p>' : ''}
         <label ${NATIVE ? 'hidden' : ''}>Ses
           <select id="sVoice">${vs.length ? vs.map(v => `<option value="${esc(v.voiceURI)}" ${cur && cur.voiceURI === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('') : '<option>Bu tarayıcıda İngilizce ses yok</option>'}</select>
+        </label>
+        <label>Yazı boyu
+          <select id="sFs">${FS.map(v => opt(v, FS_NAME[v], S.settings.fs || 1)).join('')}</select>
         </label>
         <label>Konuşma hızı
           <select id="sRate">${opt(0.75, 'Yavaş', S.settings.rate)}${opt(0.9, 'Normal', S.settings.rate)}${opt(1.05, 'Doğal', S.settings.rate)}</select>
@@ -705,12 +846,25 @@
     const g = id => document.getElementById(id);
     g('sMic').onchange = e => {
       S.settings.mic = e.target.checked;
+      if (!S.settings.mic) S.settings.hands = false;
       save();
+      render();
+    };
+    g('sHands').onchange = e => {
+      S.settings.hands = e.target.checked;
+      if (S.settings.hands) S.settings.mic = true;
+      save();
+      render();
     };
     g('sVoice').onchange = e => {
       S.settings.voice = e.target.value;
       save();
       TTS.say('Could I have a cup of tea, please?');
+    };
+    g('sFs').onchange = e => {
+      S.settings.fs = +e.target.value;
+      save();
+      applyFs();
     };
     g('sRate').onchange = e => {
       S.settings.rate = +e.target.value;

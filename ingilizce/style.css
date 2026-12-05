@@ -356,10 +356,10 @@ a {
   align-items: center;
   text-align: center;
   gap: 0.4rem;
-  padding: 8px 4px calc(96px + env(safe-area-inset-bottom));
+  padding: 8px 4px calc(96px * var(--fs, 1) + env(safe-area-inset-bottom));
 }
 .flu-text {
-  font-size: clamp(1.7rem, 7vw, 2.6rem);
+  font-size: calc(clamp(1.7rem, 7vw, 2.6rem) * var(--fs, 1));
   line-height: 1.2;
   margin: 0.2rem 0;
 }
@@ -432,8 +432,16 @@ a {
   border-top: 1px solid var(--line);
 }
 .flu-actions .btn {
-  min-height: 56px;
+  min-height: calc(56px * var(--fs, 1));
+  font-size: calc(1.1rem * var(--fs, 1));
+}
+.fs-btn {
+  font-weight: 700;
   font-size: 1.1rem;
+  min-width: 44px;
+}
+.fs-btn small {
+  font-size: 0.7em;
 }
 .done {
   text-align: center;
@@ -509,13 +517,18 @@ label.switch {
   color: var(--ink-2);
 }
 .flu-cue {
-  font-size: 0.95rem;
+  font-size: calc(0.95rem * var(--fs, 1));
 }
 .flu-sub {
-  font-size: 0.95rem;
+  font-size: calc(0.95rem * var(--fs, 1));
 }
 .flu-status {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--fs, 1));
+}
+.flu-sound .btn.icon {
+  width: calc(44px * var(--fs, 1));
+  min-height: calc(44px * var(--fs, 1));
+  font-size: calc(1.05rem * var(--fs, 1));
 }
 .flu-text {
   transition: color 0.2s;
@@ -538,4 +551,27 @@ label.switch {
 }
 .flu-sound.off {
   visibility: hidden;
+}
+
+/* eller serbest */
+.hands {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 0.6rem 0;
+  cursor: pointer;
+}
+.hands.on {
+  border: 2px solid var(--accent);
+}
+.hands input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.hands > span {
+  display: grid;
+  gap: 2px;
 }
