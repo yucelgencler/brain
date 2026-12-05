@@ -1205,3 +1205,8 @@ a.story-box:hover {
 .flu-mark.bad {
   color: var(--bad);
 }
+.flu-tr {
+  color: var(--ink-2);
+  font-size: 0.95rem;
+  margin: 0;
+}

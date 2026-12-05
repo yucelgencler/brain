@@ -1861,11 +1861,13 @@
     if (res)
       stage = `${F.phase >= 3 ? `<p class="flu-cue">${esc(F.phase === 3 ? it.tr : it.show)}${F.phase === 4 ? ` <span class="tag">${esc(it.cmd)}</span>` : ''}</p>` : ''}
         <p class="flu-text ${F.ok ? 'ok' : F.heard ? 'bad' : ''}">${esc(it.target)}</p>
+        ${F.phase <= 2 ? `<p class="flu-tr">${esc(it.tr)}</p>` : ''}
         ${F.heard ? `<p class="flu-mark ${F.ok ? 'ok' : 'bad'}" aria-label="${F.ok ? 'doğru' : 'tekrar'}">${F.ok ? '✓' : '✗'}</p>` : ''}
         ${F.heard && !F.ok ? `<p class="diff">${diffHtml(F.heard)}</p><p class="muted small">Duyduğum: “${esc(F.heard.said)}”</p>` : ''}
         ${F.heard && !F.ok && !F.listening && F.tries >= 3 ? '<p class="muted small">Sorun değil. Doğrusunu bir kez daha dinle, sonra geç.</p>' : ''}`;
     else if (F.phase === 1)
-      stage = `<p class="flu-text flu-in">${esc(it.show)}</p><p class="muted small">${F.stage === 'show' ? 'Dinle…' : 'Şimdi sen söyle'}</p>`;
+      // Türkçe anlam, cümle okunduktan sonra küçük ve soluk: anlamını bilerek tekrar, ama göz İngilizcede kalsın.
+      stage = `<p class="flu-text flu-in">${esc(it.show)}</p>${F.stage === 'show' ? '' : `<p class="flu-tr flu-in">${esc(it.tr)}</p>`}<p class="muted small">${F.stage === 'show' ? 'Dinle…' : 'Şimdi sen söyle'}</p>`;
     else if (F.phase === 2)
       stage =
         F.stage === 'show'
