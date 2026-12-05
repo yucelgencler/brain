@@ -54,8 +54,15 @@
   const hist = () => S.flu.hist;
 
   // ---------------- ses: okuma
+  // iPhone uygulamasında (Capacitor) dinleme ve okuma telefonun kendi motoruyla yapılır:
+  // izin bir kez sorulur, bip yok, tanıma daha hızlı. Tarayıcıda Web Speech kullanılır.
+  const CAP = window.Capacitor;
+  const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform());
+  const NSR = NATIVE ? CAP.Plugins.SpeechRecognition : null;
+  const NTTS = NATIVE ? CAP.Plugins.TextToSpeech : null;
+
   const TTS = {
-    ok: 'speechSynthesis' in window,
+    ok: NATIVE || 'speechSynthesis' in window,
     list() {
       return this.ok ? speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang)) : [];
     },
@@ -76,6 +83,26 @@
         if (onend) setTimeout(onend, 300);
         return;
       }
+      if (NTTS) {
+        const end = () => onend && onend();
+        this.seq = (this.seq || 0) + 1;
+        const my = this.seq;
+        NTTS.stop()
+          .catch(() => {})
+          .then(() =>
+            NTTS.speak({
+              text,
+              lang: 'en-US',
+              rate: S.settings.rate * (slow ? 0.7 : 1),
+              category: 'playback'
+            })
+          )
+          .then(end, end)
+          .finally(() => {
+            if (this.seq === my) this.seq = my;
+          });
+        return;
+      }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const v = this.voice();
@@ -86,14 +113,73 @@
       speechSynthesis.speak(u);
     }
   };
-  if (TTS.ok)
+  TTS.cancel = () => {
+    if (NTTS) NTTS.stop().catch(() => {});
+    else if ('speechSynthesis' in window) speechSynthesis.cancel();
+  };
+  if (!NATIVE && TTS.ok)
     speechSynthesis.addEventListener('voiceschanged', () => {
       if (route().name === 'settings') render();
     });
 
   // ---------------- ses: dinleme
   const SRC = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const MIC = {
+  // Telefonun tanıması kendiliğinden durmaz: konuşma bitince (kısa bir sessizlik) biz durdururuz.
+  const NATIVE_MIC = {
+    ok: true,
+    busy: false,
+    listen(done, onStart) {
+      if (this.busy) return;
+      this.busy = true;
+      let fired = false,
+        last = null,
+        started = false,
+        quietT = 0,
+        capT = 0;
+      const handles = [];
+      const finish = (err, alts) => {
+        if (fired) return;
+        fired = true;
+        clearTimeout(quietT);
+        clearTimeout(capT);
+        handles.forEach(h => h && h.remove && h.remove());
+        NSR.stop().catch(() => {});
+        this.busy = false;
+        done(err, alts);
+      };
+      this.cut = () => finish(last ? null : 'no-speech', last);
+      const onPartial = d => {
+        const m = d && d.matches;
+        if (!m || !m.length || !m[0]) return;
+        if (!started) {
+          started = true;
+          if (onStart) onStart(performance.now());
+        }
+        last = m;
+        clearTimeout(quietT);
+        quietT = setTimeout(() => finish(null, last), 1100);
+      };
+      (async () => {
+        try {
+          let p = await NSR.checkPermissions();
+          if (p.speechRecognition !== 'granted') p = await NSR.requestPermissions();
+          if (p.speechRecognition !== 'granted') return finish('not-allowed');
+          await NTTS.stop().catch(() => {});
+          handles.push(await NSR.addListener('partialResults', onPartial));
+          capT = setTimeout(() => finish(last ? null : 'no-speech', last), 8000);
+          NSR.start({ language: 'en-US', maxResults: 5, partialResults: true, popup: false }).catch(
+            () => finish(last ? null : 'error', last)
+          );
+        } catch (e) {
+          finish('error');
+        }
+      })();
+    },
+    stop() {
+      if (this.busy && this.cut) this.cut();
+    }
+  };
+  const WEB_MIC = {
     ok: !!SRC,
     busy: false,
     r: null,
@@ -123,7 +209,7 @@
         once('no-speech');
       };
       try {
-        if (TTS.ok) speechSynthesis.cancel();
+        TTS.cancel();
         this.busy = true;
         r.start();
       } catch (e) {
@@ -139,6 +225,7 @@
       }
     }
   };
+  const MIC = NATIVE ? NATIVE_MIC : WEB_MIC;
   const micOn = () => MIC.ok && S.settings.mic;
   const MICERR = {
     'not-allowed': 'Mikrofon izni yok. Tarayıcıdan izin ver ya da mikrofonu kapat.',
@@ -184,7 +271,7 @@
     if (route().name !== 'run') {
       F = null;
       MIC.stop();
-      if (TTS.ok) speechSynthesis.cancel();
+      TTS.cancel();
     }
     render();
     window.scrollTo(0, 0);
@@ -472,35 +559,45 @@
     const it = F.items[F.i];
     const res = F.stage === 'result';
     const selfCheck = res && F.ok == null; // mikrofonsuz: kendin işaretle
-    let stage;
-    if (res)
-      stage = `${F.phase >= 3 ? `<p class="flu-cue">${esc(F.phase === 3 ? it.tr : it.show)}${F.phase === 4 ? ` <span class="tag">${esc(it.cmd)}</span>` : ''}</p>` : ''}
-        <p class="flu-text ${F.ok ? 'ok' : ''}">${esc(it.target)}</p>
-        ${F.phase <= 2 ? `<p class="flu-tr">${esc(it.tr)}</p>` : ''}
-        ${F.heard ? `<p class="flu-mark ${F.ok ? 'ok' : 'bad'}" aria-label="${F.ok ? 'doğru' : 'tekrar'}">${F.ok ? '✓' : '✗'}</p>` : ''}
-        ${F.heard && !F.ok ? `<p class="diff">${diffHtml(F.heard)}</p><p class="muted small">Duyduğum: “${esc(F.heard.said)}”</p>` : ''}
-        ${F.heard && !F.ok && !F.listening && F.tries >= 3 ? '<p class="muted small">Sorun değil. Doğrusunu bir kez daha dinle, sonra geç.</p>' : ''}`;
-    else if (F.phase === 1)
-      // Türkçe anlam, cümle okunduktan sonra küçük ve soluk: anlamını bilerek tekrar, ama göz İngilizcede kalsın.
-      stage = `<p class="flu-text flu-in">${esc(it.show)}</p>${F.stage === 'show' ? '' : `<p class="flu-tr flu-in">${esc(it.tr)}</p>`}<p class="muted small">${F.stage === 'show' ? 'Dinle…' : 'Şimdi sen söyle'}</p>`;
-    else if (F.phase === 2)
-      stage =
-        F.stage === 'show'
-          ? `<p class="flu-text flu-in">${esc(it.show)}</p><div class="flu-bar"><i style="animation-duration:${FL.showMs(it.show)}ms"></i></div>`
-          : `<p class="flu-text flu-gone" aria-hidden="true">${esc(it.show)}</p><p class="muted">Şimdi bakmadan söyle</p>`;
-    else if (F.phase === 3)
-      stage = `<p class="flu-text flu-in">${esc(it.tr)}</p><p class="muted small">İngilizce söyle</p>`;
-    else
-      stage = `<p class="flu-text flu-in">${esc(it.show)}</p><p class="flu-cmd flu-in"><span class="tag big-tag">${esc(it.cmd)}</span></p><p class="muted small">Değiştirip söyle</p>`;
-    const sound =
-      res || F.phase === 1
-        ? `<div class="actions center">${play(it.target)}${play(it.target, true)}</div>`
-        : '';
-    const status = F.listening
-      ? `<p class="listen-now">🎙 ${res ? 'Şimdi tekrar söyle…' : 'Dinliyorum…'}</p>`
-      : F.msg
-        ? `<p class="msg">${esc(F.msg)}</p>`
-        : '';
+    // Sabit ekran: yerleri önceden ayrılmış satırlar; cümle yerinde durur, sonuç aynı cümlenin
+    // kelimelerinde yeşil/kırmızı görünür. Ayrı fark satırı, büyük işaret ya da kayan animasyon yok.
+    const heardWords = F.heard ? diffHtml(F.heard) : '';
+    let cue = '',
+      main,
+      sub = '',
+      mainCls = '';
+    if (res) {
+      if (F.phase === 3) cue = esc(it.tr);
+      if (F.phase === 4) cue = `${esc(it.show)} · ${esc(it.cmd)}`;
+      main = F.heard ? heardWords : esc(it.target);
+      mainCls = F.ok ? 'ok' : F.heard ? 'checked' : '';
+      if (F.phase <= 2) sub = esc(it.tr);
+    } else if (F.phase === 1) {
+      main = esc(it.show);
+      sub = F.stage === 'show' ? '' : esc(it.tr); // anlam, cümle okunduktan sonra küçük ve soluk
+    } else if (F.phase === 2) {
+      main = esc(it.show);
+      mainCls = F.stage === 'show' ? '' : 'gone';
+      sub = F.stage === 'show' ? '' : 'Şimdi bakmadan söyle';
+    } else if (F.phase === 3) {
+      main = esc(it.tr);
+      sub = 'İngilizce söyle';
+    } else {
+      cue = `<span class="tag big-tag">${esc(it.cmd)}</span>`;
+      main = esc(it.show);
+      sub = 'Değiştirip söyle';
+    }
+    let status = '';
+    if (F.listening)
+      status = `<span class="listen-now">🎙 ${res ? 'Tekrar söyle…' : 'Dinliyorum…'}</span>`;
+    else if (F.msg) status = `<span class="msg">${esc(F.msg)}</span>`;
+    else if (res && F.heard && !F.ok)
+      status =
+        F.tries >= 3
+          ? 'Sorun değil; doğrusunu dinle, sonra geç.'
+          : `Duyduğum: “${esc(F.heard.said)}”`;
+    const showBar = F.phase === 2 && F.stage === 'show';
+    const showSound = res || F.phase === 1;
     let bar;
     if (selfCheck)
       bar = `<button class="btn bad" data-fx="no">✗ Değil</button><button class="btn primary" data-fx="yes">✓ Doğru</button>`;
@@ -521,7 +618,14 @@
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
         <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}</span></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
-      <section class="flu-stage" aria-live="polite">${stage}${status}${sound}</section>
+      <section class="flu-stage" aria-live="polite">
+        <p class="flu-cue">${cue}</p>
+        <p class="flu-text ${mainCls}">${main}</p>
+        <p class="flu-sub">${sub}</p>
+        <div class="flu-bar ${showBar ? '' : 'off'}">${showBar ? `<i style="animation-duration:${FL.showMs(it.show)}ms"></i>` : ''}</div>
+        <p class="flu-status">${status}</p>
+        <div class="actions center flu-sound ${showSound ? '' : 'off'}">${play(it.target)}${play(it.target, true)}</div>
+      </section>
       <div class="flu-actions">${bar}</div>`;
     const q = a => $app.querySelector(`[data-fx="${a}"]`);
     const on = (a, f) => q(a) && (q(a).onclick = f);
@@ -586,7 +690,8 @@
       <section class="card form">
         <label class="switch"><input type="checkbox" id="sMic" ${S.settings.mic ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎤 Sesimi mikrofondan alıp kontrol et</label>
         <p class="muted small">${MIC.ok ? 'Konuşma tanımayı tarayıcı yapar; Chrome’da ses Google’ın sunucusuna gider. Kapalıyken söyleyip “Söyledim”e basarsın.' : 'Bu tarayıcı konuşmayı tanımıyor (telefonda Chrome ya da Safari tanır).'}</p>
-        <label>Ses
+        ${NATIVE ? '<p class="muted small">Okuma telefonun İngilizce sesiyle yapılır.</p>' : ''}
+        <label ${NATIVE ? 'hidden' : ''}>Ses
           <select id="sVoice">${vs.length ? vs.map(v => `<option value="${esc(v.voiceURI)}" ${cur && cur.voiceURI === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('') : '<option>Bu tarayıcıda İngilizce ses yok</option>'}</select>
         </label>
         <label>Konuşma hızı
@@ -635,6 +740,7 @@
   render();
 
   if (
+    !NATIVE &&
     'serviceWorker' in navigator &&
     (location.protocol === 'https:' || location.hostname === 'localhost')
   )

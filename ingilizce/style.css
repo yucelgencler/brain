@@ -363,51 +363,6 @@ a {
   line-height: 1.2;
   margin: 0.2rem 0;
 }
-.flu-text.ok {
-  color: var(--ok);
-}
-.flu-tr {
-  color: var(--ink-2);
-  font-size: 0.95rem;
-  margin: 0;
-}
-.flu-cue {
-  color: var(--ink-2);
-  margin: 0;
-}
-.flu-mark {
-  font-size: 2.4rem;
-  font-weight: 700;
-  line-height: 1;
-  margin: 0.2rem 0;
-}
-.flu-mark.ok {
-  color: var(--ok);
-}
-.flu-mark.bad {
-  color: var(--bad);
-}
-.flu-gone {
-  opacity: 0;
-  animation: fluOut 0.45s ease-out;
-}
-.flu-in {
-  animation: fluIn 0.35s ease-out;
-}
-@keyframes fluIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-}
-@keyframes fluOut {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
 .flu-bar {
   width: min(260px, 70%);
   height: 4px;
@@ -534,9 +489,7 @@ label.switch {
 }
 @media (prefers-reduced-motion: reduce) {
   .glow,
-  .listen-now,
-  .flu-in,
-  .flu-gone {
+  .listen-now {
     animation: none;
   }
   .flu-bar i {
@@ -545,4 +498,44 @@ label.switch {
   .prog i {
     transition: none;
   }
+}
+
+/* sabit tur ekranı: satırların yeri ayrılmış, metin değişince ekran zıplamaz */
+.flu-cue,
+.flu-sub,
+.flu-status {
+  min-height: 1.6em;
+  margin: 0;
+  color: var(--ink-2);
+}
+.flu-cue {
+  font-size: 0.95rem;
+}
+.flu-sub {
+  font-size: 0.95rem;
+}
+.flu-status {
+  font-size: 0.85rem;
+}
+.flu-text {
+  transition: color 0.2s;
+}
+.flu-text.gone {
+  visibility: hidden;
+}
+.flu-text.ok,
+.flu-text.ok .w-ok {
+  color: var(--ok);
+}
+.flu-text .w-ok {
+  color: var(--ok);
+}
+.flu-text .w-miss {
+  color: var(--bad);
+}
+.flu-bar.off {
+  visibility: hidden;
+}
+.flu-sound.off {
+  visibility: hidden;
 }

@@ -1,0 +1,19 @@
+{
+  "name": "hizli-konusma-ios",
+  "private": true,
+  "description": "Hızlı Konuşma'nın iPhone uygulaması: ../ingilizce web kodunu Capacitor ile sarar; dinleme ve okuma telefonun kendi motoruyla.",
+  "scripts": {
+    "web": "rm -rf www && mkdir -p www && cp ../ingilizce/index.html ../ingilizce/style.css ../ingilizce/srs.js ../ingilizce/akicilik.js ../ingilizce/app.js www/",
+    "sync": "npm run web && npx cap sync ios",
+    "open": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "8.0.0",
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3"
+  }
+}

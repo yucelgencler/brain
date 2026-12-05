@@ -1,0 +1,18 @@
+node_modules/
+www/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/DerivedData/
+xcuserdata/
+
+# İmzalama ve gizli bilgiler asla repoya girmez (repo herkese açık)
+*.p12
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.xcconfig.local
+local.xcconfig
+signing.env
+.env*
