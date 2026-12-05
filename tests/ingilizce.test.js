@@ -278,6 +278,9 @@ test('ölçme: kelime modeli, zayıf kelimeler, yapılar, listeler', () => {
   const pick = cat.filter(c => /^Where is/.test(c.en)).slice(0, 2);
   for (const c of can)
     C.update(m, c.id, 3, { ok: true, mic: true, lat: 500, lvl: c.lvl, text: c.en }, 1);
+  // aynı gün: "can" yalnız "yeni söyledi"; başka bir gün de söyleyince "biliyor"
+  assert.ok(C.insights(m, cat).said.includes('can') && !C.insights(m, cat).known.includes('can'));
+  C.update(m, can[0].id, 3, { ok: true, mic: true, lat: 500, lvl: can[0].lvl, text: can[0].en }, 3);
   for (const c of pick)
     for (let i = 0; i < 2; i++)
       C.update(m, c.id, 1, { ok: false, lvl: c.lvl, text: c.en, missed: ['the', 'is'] }, 1);
@@ -328,9 +331,36 @@ test('pekiştirme: zayıf kelime / zor yapı içeren cümleler öne; odaklı ça
   assert.ok(!plain.some(c => ses.includes(c.id)), 'oturmuş sıradan cümle günü gelmeden gelmez');
   const hard = C.focusSession(m, cat, 'hard', 14, R.rng(1)).map(x => x.id);
   assert.ok(hard.length >= 1 && hard.every(id => m.items[id].miss > 0));
-  m.words.where = { ok: 0, miss: 3 };
+  m.words.where = { seen: 0, prod: 0, days: [], miss: 3 };
   const w = C.focusSession(m, cat, 'words', 14, R.rng(1));
   assert.ok(w.length >= 3 && w.every(x => /\bwhere\b/i.test(cat.find(c => c.id === x.id).en)));
+});
+
+test('kelime modeli: duyup tekrar etmek bilmek değildir', () => {
+  const m = C.blank();
+  C.update(m, 'a', 1, { ok: true, lvl: 2, text: 'Is it spicy?' }, 1); // Isın: tekrar etti
+  C.update(m, 'a', 2, { ok: true, lvl: 2, text: 'Is it spicy?' }, 1); // Hatırla
+  let ins = C.insights(m, []);
+  assert.ok(ins.seenOnly.includes('spicy'), 'yalnız karşılaştı');
+  assert.ok(!ins.known.includes('spicy') && !ins.said.includes('spicy'));
+  C.update(m, 'a', 3, { ok: true, mic: true, lat: 900, lvl: 2, text: 'Is it spicy?' }, 2); // Türkçeden
+  ins = C.insights(m, []);
+  assert.ok(ins.said.includes('spicy') && !ins.known.includes('spicy'), 'bir gün söyledi: yeni');
+  C.update(m, 'a', 3, { ok: true, mic: true, lat: 900, lvl: 2, text: 'Is it spicy?' }, 2); // aynı gün tekrar
+  assert.ok(!C.insights(m, []).known.includes('spicy'), 'aynı gün ikinci kez yetmez');
+  C.update(m, 'a', 3, { ok: true, mic: true, lat: 900, lvl: 2, text: 'Is it spicy?' }, 5); // başka gün
+  assert.ok(C.insights(m, []).known.includes('spicy'), 'iki farklı günde söyledi: biliyor');
+  // eski kayıt: temkinli olarak "karşılaştı"
+  const old = C.ensure({
+    v: 1,
+    items: {},
+    ph: {},
+    errs: {},
+    p3: [],
+    sessions: [],
+    words: { hot: { ok: 4, miss: 0 } }
+  });
+  assert.deepStrictEqual(old.words.hot, { seen: 4, prod: 0, days: [], miss: 0 });
 });
 
 console.log(`\n${passed} test geçti.`);

@@ -28,7 +28,7 @@
       theta: 0.5, // yetenek puanı (Elo); seviye tahmini ≈ θ + 0,5
       tn: 0, // yetenek puanını besleyen cevap sayısı (güven)
       base: null, // kişisel tepki süresi tabanı (ms), seviye testinin ısınmasından
-      words: {} // kelime → { ok, miss }
+      words: {} // kelime → { seen, prod, days, miss } (bkz. kelime modeli)
     };
   }
   function ensure(m) {
@@ -38,6 +38,11 @@
     for (const p of [1, 2, 3, 4]) if (!m.ph[p]) m.ph[p] = { n: 0, ok: 0 };
     // Ölçme eklenmeden önce seviye testi yapılmışsa yetenek puanı o seviyeden başlar.
     if (m.placed && !m.tn && m.theta === 0.5) m.theta = m.level - 0.5;
+    // Eski kelime kaydı ({ok, miss}) hangi aşamadan geldiğini bilmez: temkinli olarak "karşılaştı" sayılır.
+    for (const w of Object.keys(m.words)) {
+      const k = m.words[w];
+      if (k.seen == null) m.words[w] = { seen: k.ok || 0, prod: 0, days: [], miss: k.miss || 0 };
+    }
     return m;
   }
 
@@ -83,11 +88,19 @@
       .map(w => w.replace(/^'+|'+$/g, ''))
       .filter(Boolean);
   }
-  const wordKnown = w => w && w.ok >= 1 && w.miss <= w.ok;
-  const wordWeak = w => w && w.miss >= 2 && w.miss > w.ok / 2;
-  // Bir cümlede henüz bilinmeyen (doğru söylenmemiş) kelime sayısı
+  // Kelime modeli — kelime bilmenin dereceleri:
+  //  · karşılaştı: duyup tekrar etti ya da gördüğü cümleyi hatırladı (1–2. aşama) → bilgi sayılmaz;
+  //  · söyledi:    Türkçeden İngilizceye kendisi çıkardı (3–4. aşama, yardımsız) → üretim kanıtı;
+  //  · biliyor:    bunu en az iki FARKLI GÜNDE yaptı (tek sefer kısa süreli hafıza olabilir).
+  // (İleride: dinleme testinde anlamını seçmek "tanıyor", İngilizce soruya İngilizce cevap üretim kanıtı.)
+  const wordKnown = w => !!w && (w.days || []).length >= 2 && w.miss <= w.prod;
+  const wordSaid = w => !!w && w.prod >= 1 && !wordKnown(w);
+  const wordSeenOnly = w => !!w && !w.prod && w.seen >= 1;
+  const wordFamiliar = w => !!w && (w.seen >= 1 || w.prod >= 1);
+  const wordWeak = w => !!w && w.miss >= 2 && w.miss > (w.prod || 0) / 2;
+  // Bir cümlede henüz hiç karşılaşılmamış kelime sayısı
   function newWords(m, en) {
-    return [...new Set(toks(en))].filter(w => !wordKnown(m.words[w])).length;
+    return [...new Set(toks(en))].filter(w => !wordFamiliar(m.words[w])).length;
   }
   function hasWeak(m, en) {
     return toks(en).some(w => wordWeak(m.words[w]));
@@ -115,11 +128,16 @@
     it.d -= ki * (score - pr);
     it.dn = (it.dn || 0) + 1;
     m.tn++;
-    // Kelimeler: doğru cümledeki her kelime "biliyor"; düşürülenler "zayıf".
+    // Kelimeler: Türkçeden doğru çıkarılan cümlenin kelimeleri "söyledi" (gün kaydıyla);
+    // duyup tekrar edilen / hatırlanan cümleninkiler yalnız "karşılaştı"; düşürülenler "zayıf" kanıtı.
+    const productive = p >= 3;
     const missedSet = new Set((r.missed || []).map(w => String(w).toLowerCase()));
     for (const w of new Set(toks(r.text))) {
-      const k = (m.words[w] = m.words[w] || { ok: 0, miss: 0 });
-      if (good) k.ok++;
+      const k = (m.words[w] = m.words[w] || { seen: 0, prod: 0, days: [], miss: 0 });
+      if (good && productive) {
+        k.prod++;
+        if (!k.days.includes(today)) k.days = k.days.concat(today).slice(-3);
+      } else if (good) k.seen++;
       else if (missedSet.has(w)) k.miss++;
     }
     it.n++;
@@ -405,6 +423,12 @@
     const known = Object.keys(m.words)
       .filter(w => wordKnown(m.words[w]))
       .sort();
+    const said = Object.keys(m.words)
+      .filter(w => wordSaid(m.words[w]))
+      .sort();
+    const seenOnly = Object.keys(m.words)
+      .filter(w => wordSeenOnly(m.words[w]))
+      .sort();
     const weakWords = Object.keys(m.words)
       .filter(w => wordWeak(m.words[w]))
       .sort((a, b) => m.words[b].miss - m.words[a].miss);
@@ -425,6 +449,8 @@
       easy,
       slow,
       known,
+      said,
+      seenOnly,
       weakWords,
       easyStructs: structs.filter(x => x.avg >= 3.5).sort((a, b) => b.avg - a.avg),
       hardStructs: structs

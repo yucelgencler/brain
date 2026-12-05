@@ -535,7 +535,7 @@
         <p class="coach-h">Seviye ${m.level} <span class="muted small">· ${esc(LEVEL_NAME[m.level])}</span></p>
         <p class="muted small">Tahmini seviye <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
         <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">${lv.auto}/${lv.total} cümle otomatik · %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye'}</span></p>
-        <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek, <b>${ins.known.length}</b> kelimeyi doğru kullandın.</p>
+        <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek. Türkçesinden söyleyebildiğin kelime: <b>${ins.known.length}</b>${ins.said.length ? ` (+${ins.said.length} yeni)` : ''}.</p>
       </section>
       <h2>Basamaklar</h2>
       <ul class="card steps-list">${steps}</ul>
@@ -546,7 +546,9 @@
       ${block('🟡', 'Doğru ama yavaş', ins.slow.length, `<ul class="slist">${sentList(ins.slow)}</ul>`, false, 'slow')}
       ${block('🟢', 'Rahat cümlelerin', ins.easy.length, `<ul class="slist">${sentList(ins.easy)}</ul>`)}
       ${block('⚠️', 'Zayıf kelimeler', ins.weakWords.length, `<p class="chips">${chips(ins.weakWords, w => m.words[w].miss)}</p>`, false, 'words')}
-      ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="chips">${chips(ins.known)}</p>`)}
+      ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="muted small">Türkçesinden en az iki farklı günde doğru söylediklerin.</p><p class="chips">${chips(ins.known)}</p>`)}
+      ${block('🆕', 'Yeni söylediklerin', ins.said.length, `<p class="muted small">Türkçesinden bir günde söyledin; başka bir gün de söyleyince "bildiğin" olur.</p><p class="chips">${chips(ins.said)}</p>`)}
+      ${block('👂', 'Karşılaştıkların', ins.seenOnly.length, `<p class="muted small">Yalnızca duyup tekrar ettin ya da gördüğün cümlede hatırladın; henüz kendin çıkarmadın.</p><p class="chips">${chips(ins.seenOnly)}</p>`)}
       ${block(
         '🧩',
         'Yapılar',
