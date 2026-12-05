@@ -22,7 +22,7 @@ Her cümle için kayıt: kaç kez soruldu, ilk denemede doğru, takılma, son ce
 
 ## 2. Seviye testi (yerleştirme)
 
-Yaklaşık 3 dakika, Türkçeden söyleme (3. aşama). Önce 3 çok kolay cümleyle ısınma (tepki süresi tabanı). Merdiven yöntemi: 1. seviyeden başlar; bir seviyede 3 cümlenin en az 2'si doğru ve hızlıysa bir üst seviyeye, en fazla 1'i doğruysa bir alta iner ya da durur. Sonuç: başlangıç seviyesi; sorulan cümleler doğrudan doğru basamağa yazılır (bildiğini yeniden öğretmez).
+Yaklaşık 4–5 dakika. Önce 3 çok kolay cümleyi tekrar etme (ısınma: kişisel tepki süresi tabanı), sonra Türkçeden söyleme (3. aşama). Merdiven: 1. seviyeden başlar, her seviyede 4 cümle; **doğruluk** belirler (4'te 3 doğru = geçti), hız ayrıca kaydedilir ve cümlenin basamağını belirler (hızlı → Otomatik, yavaş → Çıkarabiliyor). Bir seviyede takılınca hemen bitmez, aynı seviyeden 4 cümle daha sorulur; ikinci denemede de geçemezse bir önceki seviyede durur. 1. seviyede 8 cümlenin 3'ünden azı doğruysa sonuç **sıfırdan** (önce dinle-tekrar et). Sonuç ekranı seviye seviye doğru / hızlı sayısını gösterir. Seviyeler cümle uzunluğudur, CEFR (A1, A2…) değildir.
 
 ## 2b. Ölçme: koç seni ne kadar doğru tanıyor
 

@@ -167,20 +167,44 @@ test('koç: bugünkü antrenman — önce zorlandıkların, sonra tekrar, yeni, 
   assert.ok(s.every(x => x.p === C.askPhase(m.items[x.id] ? m.items[x.id].st : 0)));
 });
 
-test('koç: seviye testi merdiveni (1. seviyeden başlar)', () => {
+test('koç: seviye testi — doğruluk belirler, takılınca ikinci deneme, yeterli kanıt', () => {
   const ok = { ok: true, fast: true },
+    slow = { ok: true, fast: false },
     no = { ok: false, fast: false };
+  assert.strictEqual(C.PB, 4);
   let st = C.placeStart();
   assert.strictEqual(st.lvl, 1);
-  st = C.placeBlock(st, [ok, ok, no]); // 1 geçti → 2
-  st = C.placeBlock(st, [ok, ok, ok]); // 2 geçti → 3
-  assert.strictEqual(st.lvl, 3);
-  st = C.placeBlock(st, [ok, no, no]); // 3 kaldı, 2 geçmişti → sonuç 2
+  st = C.placeBlock(st, [slow, slow, slow, no]); // doğru ama yavaş da geçer → 2
+  assert.strictEqual(st.lvl, 2);
+  st = C.placeBlock(st, [ok, ok, ok, ok]); // → 3
+  st = C.placeBlock(st, [ok, no, no, slow]); // 3 kaldı: bitmez, 3'ten bir blok daha
+  assert.deepStrictEqual([st.done, st.lvl], [false, 3]);
+  st = C.placeBlock(st, [ok, no, ok, no]); // ikinci denemede de kaldı → sonuç 2
   assert.deepStrictEqual([st.done, st.result], [true, 2]);
-  st = C.placeBlock(C.placeStart(), [no, ok, no]); // 1 kaldı → sonuç 1
+  const sum = C.placeSummary(st);
+  assert.deepStrictEqual(
+    sum.map(x => [x.lvl, x.n, x.ok, x.fast]),
+    [
+      [1, 4, 3, 0],
+      [2, 4, 4, 4],
+      [3, 8, 4, 3]
+    ]
+  );
+  // takılıp ikinci denemede geçen yukarı çıkar
+  st = C.placeBlock(C.placeStart(), [no, no, ok, ok]);
+  st = C.placeBlock(st, [ok, ok, ok, no]);
+  assert.deepStrictEqual([st.done, st.lvl], [false, 2]);
+  // hiç bilmeyen (hepsini geçen): 8 cümleden sonra 0 = sıfırdan; 1. seviyeyi almaz
+  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, no, no, no]), [no, no, no, no]);
+  assert.deepStrictEqual([st.done, st.result], [true, 0]);
+  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, ok, no, no]), [no, no, no, no]);
+  assert.strictEqual(st.result, 0, '8 cümlede 1 doğru: sıfırdan');
+  // 1. seviyede biraz bilen (8'de 3+ doğru ama geçemedi): 1
+  st = C.placeBlock(C.placeBlock(C.placeStart(), [no, ok, ok, no]), [ok, no, no, no]);
   assert.deepStrictEqual([st.done, st.result], [true, 1]);
+  // hepsini bilen: 4. seviye
   st = C.placeStart();
-  for (let i = 0; i < 4; i++) st = C.placeBlock(st, [ok, ok, ok]);
+  for (let i = 0; i < 4; i++) st = C.placeBlock(st, [ok, ok, ok, ok]);
   assert.deepStrictEqual([st.done, st.result], [true, 4]);
 });
 

@@ -380,12 +380,12 @@
     F = newRound(COACH_T, items[0].p, items, 0, [], 'coach');
     go();
   }
-  // Seviye testi: her basamakta aynı seviyeden 3 cümle, Türkçeden söyleme
+  // Seviye testi: her basamakta aynı seviyeden CO.PB (4) cümle, Türkçeden söyleme
   function placeItems(lvl, used) {
     const ids = R.shuffle(
       FL.CATALOG.filter(c => c.lvl === lvl && !used.has(c.id)).map(c => c.id),
       rnd
-    ).slice(0, 3);
+    ).slice(0, CO.PB);
     ids.forEach(id => used.add(id));
     return ids.map(id => FL.itemFor(id, 3));
   }
@@ -422,7 +422,7 @@
     if (!m.placed)
       main = `<section class="card coach-card">
           <p class="coach-h">👋 Önce seni tanıyayım</p>
-          <p class="muted">Yaklaşık 3 dakika. Türkçe cümleler gelecek, İngilizcesini söyleyeceksin. Koç seviyeni buna göre belirler; bildiklerini yeniden öğretmez.</p>
+          <p class="muted">Yaklaşık 4–5 dakika. Önce 3 kolay cümleyi tekrar edeceksin (ısınma), sonra Türkçe cümleler gelecek, İngilizcesini söyleyeceksin. Kısa cümlelerden başlar, bildikçe uzar. Bilmediğinde “Bilmiyorum” de ya da sessiz kal; koç seviyeni buna göre belirler, bildiklerini yeniden öğretmez.</p>
           <button class="btn big ${head ? '' : 'primary glow'}" data-go="place">Seviye testine başla</button>
         </section>`;
     else {
@@ -755,7 +755,7 @@
     MIC.stop();
     F.i++;
     if (F.mode === 'place' && F.i >= F.items.length) {
-      CO.placeBlock(F.pst, F.pres.slice(-3));
+      CO.placeBlock(F.pst, F.pres.slice(-CO.PB));
       if (F.pst.done) return finishPlace();
       F.items.push(...placeItems(F.pst.lvl, F.used));
     }
@@ -877,14 +877,28 @@
 
   // ---- seviye testi sonu
   function finishPlace() {
-    S.coach.level = F.pst.result;
+    // Sonuç 0 (sıfırdan) da antrenmanda 1. seviyeden başlar; fark: hepsi dinle-tekrar et ile başlar.
+    S.coach.level = Math.max(1, F.pst.result);
     S.coach.placed = true;
     S.flu.resume = null;
     save();
-    F.end = { lvl: F.pst.result, n: F.pres.length, ok: F.pres.filter(x => x.ok).length };
+    F.end = {
+      lvl: F.pst.result,
+      n: F.pres.length,
+      ok: F.pres.filter(x => x.ok).length,
+      sum: CO.placeSummary(F.pst)
+    };
     F.stage = 'end';
     renderEnd();
-    if (hands()) TTS.say(`Seviye testi bitti. Seviyen ${F.end.lvl}.`, false, null, 'tr');
+    if (hands())
+      TTS.say(
+        F.end.lvl
+          ? `Seviye testi bitti. ${F.end.lvl}. seviyeden başlıyoruz.`
+          : 'Seviye testi bitti. Sıfırdan, dinleyip tekrar ederek başlıyoruz.',
+        false,
+        null,
+        'tr'
+      );
   }
 
   function renderEnd() {
@@ -929,9 +943,15 @@
       <header class="top"><a class="btn ghost" href="#">← Ana sayfa</a></header>
       <section class="card done">
         <p class="muted">Seviye testi bitti</p>
-        <p class="big">Seviyen: ${e.lvl}</p>
-        <p>${esc(LEVEL_NAME[e.lvl])}</p>
-        <p class="muted small">${e.n} cümle soruldu, ${e.ok} tanesini Türkçesinden doğru söyledin. Bildiklerin doğru basamağa yazıldı; koç bundan sonra seni bu seviyeden alıp yukarı taşıyacak.</p>
+        <p class="big">${e.lvl ? `Başlangıç: ${e.lvl}. seviye` : 'Başlangıç: sıfırdan'}</p>
+        <p>${e.lvl ? esc(LEVEL_NAME[e.lvl]) : 'Türkçesinden henüz kurabildiğin cümle olmadı. Kısa kalıpları önce dinleyip tekrar ederek öğreneceğiz; bildikçe kendin kurmaya geçeceksin.'}</p>
+        <ul class="place-sum">${(e.sum || [])
+          .map(
+            x =>
+              `<li><span>${x.lvl}. seviye <span class="muted small">· ${esc(LEVEL_NAME[x.lvl])}</span></span><b>${x.ok}/${x.n} doğru</b><span class="muted small">${x.fast} hızlı</span></li>`
+          )
+          .join('')}</ul>
+        <p class="muted small">Seviyeler cümle uzunluğudur, İngilizce seviyen (A1, A2…) değil. Türkçesinden ${e.n} cümlenin ${e.ok} tanesini doğru söyledin.${e.ok ? ' Bildiklerin doğru basamağa yazıldı: hızlı söylediklerin "Otomatik", yavaş söylediklerin "Çıkarabiliyor" olarak.' : ''} Seviye her cevabınla güncellenir.</p>
         <button class="btn big primary glow" data-e="start">Bugünkü antrenmana başla</button>
       </section>`;
     $app.querySelector('[data-e="start"]').onclick = () => beginCoach();

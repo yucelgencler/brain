@@ -290,28 +290,47 @@
     return order(m, ids.slice(0, 3), ids, rnd);
   }
 
-  // ---- seviye testi: merdiven. Her basamakta aynı seviyeden 3 cümle, Türkçeden söyleme (3. aşama).
-  // En az 2'si doğru ve hızlıysa bir üst seviye; en fazla 1'i ise bir alt seviye. Yön değişince ya da uçta durur.
-  // 1. seviyeden başlar: ilk cümleler kolay olur, bilen hızla yukarı çıkar.
+  // ---- seviye testi: merdiven. Her basamakta aynı seviyeden PB (4) cümle, Türkçeden söyleme (3. aşama).
+  // Seviyeyi DOĞRULUK belirler (4'te 3 doğru = geçti); hız ayrıca kaydedilir ve cümlenin basamağını belirler.
+  // 1. seviyeden başlar, geçtikçe yukarı çıkar. Bir seviyede takılınca hemen bitmez: aynı seviyeden
+  // 4 cümle daha sorulur (yanlış duyma ya da tek bir bilinmeyen kelime sonucu belirlemesin);
+  // ikinci denemede de geçemezse bir önceki seviyede durur.
+  const PB = 4;
   function placeStart() {
     return { lvl: 1, blocks: [], done: false, result: null };
   }
   function placeBlock(st, results) {
-    const good = results.filter(r => r.ok && r.fast).length;
-    const pass = good >= 2;
-    st.blocks.push({ lvl: st.lvl, pass, good });
-    const passed = st.blocks.filter(b => b.pass).map(b => b.lvl);
-    const failed = st.blocks.filter(b => !b.pass).map(b => b.lvl);
-    const best = passed.length ? Math.max(...passed) : 0;
+    const ok = results.filter(r => r.ok).length;
+    const fast = results.filter(r => r.ok && r.fast).length;
+    const pass = ok >= Math.ceil(results.length * 0.75);
+    st.blocks.push({ lvl: st.lvl, pass, ok, fast, n: results.length });
     if (pass) {
-      if (st.lvl >= LEVELS || failed.includes(st.lvl + 1)) return end(st, st.lvl);
+      if (st.lvl >= LEVELS) return end(st, st.lvl);
       st.lvl++;
-    } else {
-      if (st.lvl <= 1 || passed.includes(st.lvl - 1)) return end(st, Math.max(1, st.lvl - 1));
-      st.lvl--;
+    } else if (st.blocks.filter(b => b.lvl === st.lvl).length >= 2) {
+      // 1. seviyede de iki kez kalan: 8 cümlenin 3'ünden azı doğruysa sonuç 0 (sıfırdan başlangıç).
+      if (st.lvl === 1) {
+        const ok1 = st.blocks.filter(b => b.lvl === 1).reduce((a, b) => a + b.ok, 0);
+        return end(st, ok1 >= 3 ? 1 : 0);
+      }
+      return end(st, st.lvl - 1);
     }
-    if (st.blocks.length >= 5) return end(st, Math.max(1, best));
+    if (st.blocks.length >= 8) {
+      const passed = st.blocks.filter(b => b.pass).map(b => b.lvl);
+      return end(st, passed.length ? Math.max(...passed) : 0);
+    }
     return st;
+  }
+  // Seviye seviye özet: kaç cümle, kaçı doğru, kaçı doğru ve hızlı.
+  function placeSummary(st) {
+    const out = {};
+    for (const b of st.blocks) {
+      const x = (out[b.lvl] = out[b.lvl] || { lvl: b.lvl, n: 0, ok: 0, fast: 0 });
+      x.n += b.n;
+      x.ok += b.ok;
+      x.fast += b.fast;
+    }
+    return Object.values(out).sort((a, b) => a.lvl - b.lvl);
   }
   function end(st, lvl) {
     st.done = true;
@@ -437,6 +456,8 @@
     update,
     buildSession,
     focusSession,
+    PB,
+    placeSummary,
     placeStart,
     placeBlock,
     levelStatus,
