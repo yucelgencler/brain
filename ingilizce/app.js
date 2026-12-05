@@ -43,7 +43,7 @@
     return {
       v: 1,
       settings: Object.assign(
-        { rate: 0.9, voice: '', mic: true, fs: 1, hands: false, len: 10 },
+        { rate: 0.9, voice: '', mic: true, fs: 1, hands: false, len: 10, speed: false },
         r.settings
       ),
       flu: {
@@ -194,7 +194,7 @@
   const NATIVE_MIC = {
     ok: true,
     busy: false,
-    listen(done, onStart) {
+    listen(done, onStart, expect) {
       if (this.busy) return;
       this.busy = true;
       let fired = false,
@@ -224,7 +224,9 @@
         }
         last = m;
         clearTimeout(quietT);
-        quietT = setTimeout(() => finish(null, last), 1100);
+        // Söylenen henüz hedefin tamamı gibi görünmüyorsa (cümle ortasında duraksama) daha uzun bekle.
+        const done1 = !expect || expect.some(t => R.best(m, t).score >= 0.8);
+        quietT = setTimeout(() => finish(null, last), done1 ? 1100 : 2000);
       };
       (async () => {
         try {
@@ -298,6 +300,8 @@
   };
   const MIC = NATIVE ? NATIVE_MIC : WEB_MIC;
   const micOn = () => MIC.ok && S.settings.mic;
+  // Hız ölçümü (ayar, varsayılan kapalı): kapalıyken koç yalnız doğruluğa bakar.
+  const speedOn = () => micOn() && !!S.settings.speed;
   const MICERR = {
     'not-allowed': 'Mikrofon izni yok. Tarayıcıdan izin ver ya da mikrofonu kapat.',
     'service-not-allowed': 'Bu tarayıcı konuşma tanımaya izin vermiyor.',
@@ -515,7 +519,7 @@
       );
     if (ses.length)
       notes.push(
-        `Cevaba başlama: son antrenmanda <b>${secs(ses[ses.length - 1].lat)}</b>${ses.length > 1 ? `, ilkinde ${secs(ses[0].lat)}` : ''}. Hızlı sayılma eşiğin: ${secs(ins.fast)}${m.base ? ` (tepki süren ${secs(m.base)} + dil payı)` : ''}.`
+        `Cevaba başlama: son antrenmanda <b>${secs(ses[ses.length - 1].lat)}</b>${ses.length > 1 ? `, ilkinde ${secs(ses[0].lat)}` : ''}.${speedOn() ? ` Hızlı sayılma eşiğin: ${secs(ins.fast)}${m.base ? ` (tepki süren ${secs(m.base)} + dil payı)` : ''}.` : ' Hız ölçümü kapalı (Ayarlar); süreler yine kaydediliyor.'}`
       );
     if (!notes.length) notes.push('Birkaç antrenmandan sonra koç burada seni anlatacak.');
     // Cümle listesi: dinle, İngilizcesi, Türkçesi, basamak
@@ -525,7 +529,7 @@
         .map(id => {
           const it = FL.itemFor(id, 1);
           const x = m.items[id];
-          return `<li>${play(it.target)}<span><span class="en">${esc(it.target)}</span><br><span class="muted small">${esc(it.tr)} · ${CO.STEPS[x.st]}${extra ? extra(x) : ''}</span></span></li>`;
+          return `<li>${play(it.target)}<span><span class="en">${esc(it.target)}</span><br><span class="muted small">${esc(it.tr)} · ${CO.STEPS[x.st]}${extra ? extra(x, id) : ''}</span></span></li>`;
         })
         .join('');
     const chips = (ws, n) =>
@@ -554,8 +558,8 @@
       <h2>Koçun notları</h2>
       <ul class="card coach-notes">${notes.map(n => `<li>${n}</li>`).join('')}</ul>
       <h2>Listeler</h2>
-      ${block('🔴', 'Zorlandıkların', ins.hard.length, `<ul class="slist">${sentList(ins.hard, x => ` · ${x.miss} kez takıldın`)}</ul>`, ins.hard.length > 0, 'hard')}
-      ${block('🟡', 'Doğru ama yavaş', ins.slow.length, `<ul class="slist">${sentList(ins.slow)}</ul>`, false, 'slow')}
+      ${block('🔴', 'Zorlandıkların', ins.hard.length, `<p class="muted small">Doğru söylediğin hâlde yanlış duyulduysa “Doğru söylemiştim” ile listeden çıkar.</p><ul class="slist">${sentList(ins.hard, (x, id) => ` · ${x.miss} kez takıldın${x.heard ? `<br>Son duyduğum: “${esc(x.heard)}”` : ''}<br><button class="btn small ghost" data-fixid="${esc(id)}">✓ Doğru söylemiştim</button>`)}</ul>`, ins.hard.length > 0, 'hard')}
+      ${speedOn() ? block('🟡', 'Doğru ama yavaş', ins.slow.length, `<ul class="slist">${sentList(ins.slow)}</ul>`, false, 'slow') : ''}
       ${block('🟢', 'Rahat cümlelerin', ins.easy.length, `<ul class="slist">${sentList(ins.easy)}</ul>`)}
       ${block('⚠️', 'Zayıf kelimeler', ins.weakWords.length, `<p class="chips">${chips(ins.weakWords, w => m.words[w].miss)}</p>`, false, 'words')}
       ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="muted small">Türkçesinden en az iki farklı günde doğru söylediklerin.</p><p class="chips">${chips(ins.known)}</p>`)}
@@ -565,6 +569,20 @@
     $app
       .querySelectorAll('[data-go]')
       .forEach(b => (b.onclick = () => (b.dataset.go === 'place' ? beginPlace() : beginCoach())));
+    // "Doğru söylemiştim": konuşma tanıma yanlış duyduysa cümlenin takılma kaydı silinir.
+    $app.querySelectorAll('[data-fixid]').forEach(
+      b =>
+        (b.onclick = () => {
+          const x = m.items[b.dataset.fixid];
+          if (x) {
+            x.miss = 0;
+            delete x.heard;
+          }
+          save();
+          toast('Listeden çıkarıldı.');
+          renderStatus();
+        })
+    );
     // Odaklı çalışma: listedeki cümlelerle (ya da zayıf kelimeleri içerenlerle) bir antrenman
     $app
       .querySelectorAll('[data-focus]')
@@ -635,6 +653,8 @@
       tries: 0,
       firstOk: null,
       firstMiss: [],
+      firstHeard: null,
+      cutOnce: false,
       listening: false,
       quiet: 0,
       seq: (F.seq || 0) + 1
@@ -685,6 +705,10 @@
     const seq = F.seq;
     F.listening = true;
     F.msg = '';
+    const itL = F.items[F.i];
+    const expect = [itL.target]
+      .concat(itL.alt || [])
+      .flatMap(t => ((itL.p || F.phase) === 3 ? [t].concat(R.genderAlts(t)) : [t]));
     MIC.listen(
       (err, alts) => {
         if (!F || F.seq !== seq) return;
@@ -722,9 +746,20 @@
           .reduce((a, b) => (b.score > a.score ? b : a));
         // Seviye testi ne söyleyebildiğini ölçer: aynı anlamdaki yaygın söyleyişler de doğru sayılır.
         F.ok = F.heard.score >= 0.8 || (F.mode === 'place' && R.looseOk(alts, it.target));
+        // Yarım kalan cevap (baştan doğru, sonu yok): dinleme erken kesilmiş olabilir. Bir kez,
+        // deneme sayılmadan yeniden dinlenir.
+        const hw = F.heard.words;
+        const k = hw.findIndex(w => !w.ok);
+        if (!F.ok && !F.cutOnce && k >= 1 && hw.slice(k).every(w => !w.ok)) {
+          F.cutOnce = true;
+          F.msg = 'Cümlenin sonunu duyamadım; tamamını söyle.';
+          draw();
+          return setTimeout(() => F && F.seq === seq && listen(), 700);
+        }
         F.tries++;
         if (F.firstOk == null) {
           F.firstOk = F.ok;
+          F.firstHeard = F.ok ? null : (alts && alts[0]) || '';
           // Düşürülen kelime yalnız kısmen doğru cevaptan sayılır; tümden farklı cevap "bilmiyorum" demektir.
           F.firstMiss = F.heard.score >= 0.5 ? F.heard.words.filter(w => !w.ok).map(w => w.w) : [];
         }
@@ -732,7 +767,8 @@
       },
       ts => {
         if (F && F.seq === seq && F.lat == null) F.lat = ts - F.t0;
-      }
+      },
+      expect
     );
     draw();
   }
@@ -793,11 +829,18 @@
         lat,
         missed: good ? [] : F.firstMiss || [],
         mic: micOn(),
+        speed: speedOn(),
         text: it.target,
         lvl: it.lvl
       },
       today()
     );
+    // Takıldı sayılan cümlede en son ne duyulduğu (Durumum'da gösterilir; yanlış duyulduysa düzeltilebilir)
+    const rec = S.coach.items[it.base];
+    if (rec) {
+      if (!good && F.firstHeard != null) rec.heard = F.firstHeard;
+      else if (good) delete rec.heard;
+    }
     F.log.push({
       id: it.base,
       before: r.before,
@@ -811,7 +854,7 @@
       if (F.items.slice(F.i + 1).every(x => !x.warm) && F.warm.length >= 2)
         S.coach.base = Math.round(FL.median(F.warm));
     } else if (F.mode === 'place') {
-      const fast = good && (micOn() ? lat != null && lat <= CO.fastMs(S.coach) : true);
+      const fast = good && (speedOn() ? lat != null && lat <= CO.fastMs(S.coach) : true);
       F.pres.push({ ok: good, fast, f: it.f, who: it.who });
     }
     save();
@@ -1041,7 +1084,7 @@
     else if (selfCheck)
       bar = `<button class="btn bad" data-fx="no">✗ Değil</button><button class="btn primary" data-fx="yes">✓ Doğru</button>`;
     else if (res)
-      bar = `<button class="btn" data-fx="back">↺ Bir daha</button><button class="btn primary" data-fx="next">Sonraki →</button>`;
+      bar = `<button class="btn" data-fx="back">↺ Bir daha</button>${F.ok === false && micOn() ? '<button class="btn" data-fx="fix">✓ Doğru söyledim</button>' : ''}<button class="btn primary" data-fx="next">Sonraki →</button>`;
     else {
       const canSay = F.stage !== 'show';
       bar = `<button class="btn" data-fx="back">${F.mode === 'place' ? 'Bilmiyorum' : '↺ Geri getir'}</button>${
@@ -1095,6 +1138,20 @@
       F.stage = 'result';
       draw();
       TTS.say(it.target);
+    });
+    // Konuşma tanıma yanlış duyduysa: kullanıcı doğru söylediğini işaretler, doğru sayılır.
+    on('fix', () => {
+      MIC.stop();
+      F.seq++;
+      F.ok = true;
+      F.firstOk = true;
+      F.firstMiss = [];
+      F.firstHeard = null;
+      F.help = false;
+      F.msg = 'Doğru sayıldı.';
+      draw();
+      const seq = F.seq;
+      setTimeout(() => F && F.seq === seq && next(true), 700);
     });
     on('back', () => {
       // Seviye testinde "Bilmiyorum": doğrusu kısaca gösterilir, sıradakine geçilir.
@@ -1150,6 +1207,8 @@
       <section class="card form">
         <label class="switch"><input type="checkbox" id="sMic" ${S.settings.mic ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎤 Sesimi mikrofondan alıp kontrol et</label>
         <label class="switch"><input type="checkbox" id="sHands" ${S.settings.hands ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> 🎧 Eller serbest (ekrana bakmadan, dokunmadan)</label>
+        <label class="switch"><input type="checkbox" id="sSpeed" ${S.settings.speed ? 'checked' : ''} ${MIC.ok ? '' : 'disabled'} /> ⏱ Hızı da ölç</label>
+        <p class="muted small">Kapalıyken koç yalnız doğruluğa bakar; başta böyle kalması önerilir. Açınca doğru ama yavaş cevaplar ayrıca izlenir ve "Otomatik" basamağı için hız gerekir. Cevap süreleri her zaman kaydedilir.</p>
         <p class="muted small">${MIC.ok ? 'Konuşma tanımayı tarayıcı yapar; Chrome’da ses Google’ın sunucusuna gider. Kapalıyken söyleyip “Söyledim”e basarsın.' : 'Bu tarayıcı konuşmayı tanımıyor (telefonda Chrome ya da Safari tanır).'}</p>
         ${NATIVE ? '<p class="muted small">Okuma telefonun İngilizce sesiyle yapılır.</p>' : ''}
         <label ${NATIVE ? 'hidden' : ''}>Ses
@@ -1178,6 +1237,10 @@
       if (!S.settings.mic) S.settings.hands = false;
       save();
       render();
+    };
+    g('sSpeed').onchange = e => {
+      S.settings.speed = e.target.checked;
+      save();
     };
     g('sHands').onchange = e => {
       S.settings.hands = e.target.checked;

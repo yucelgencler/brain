@@ -109,7 +109,9 @@
   const askPhase = st => ASK[Math.max(0, Math.min(5, st || 0))];
 
   // Bir cevabı modele işle. r.text: hedef cümle, r.lvl: cümlenin seviyesi.
-  // r: { ok (ilk denemede doğru), help (geri getir / atladı), lat (ms), missed: [kelime], mic (mikrofonla mı) }
+  // r: { ok (ilk denemede doğru), help (geri getir / atladı), lat (ms), missed: [kelime], mic (mikrofonla mı),
+  //      speed (hız değerlendirilsin mi; verilmezse mic), text (hedef cümle), lvl (cümlenin seviyesi) }
+  const speedOf = r => (r.speed != null ? !!r.speed : !!r.mic);
   function update(m, id, p, r, today) {
     const it =
       m.items[id] ||
@@ -119,7 +121,7 @@
     // Elo: beklenen başarıya göre yetenek ve cümle zorluğu güncellenir
     // (doğru ve hızlı = 1, doğru ama yavaş = 0,7, yanlış = 0).
     const pr = prob(m, id, r.lvl, p);
-    const slow = good && p === 3 && r.mic && r.lat != null && r.lat > fastMs(m);
+    const slow = good && p === 3 && speedOf(r) && r.lat != null && r.lat > fastMs(m);
     const score = good ? (slow ? 0.7 : 1) : 0;
     const ku = Math.max(0.08, 0.5 / (1 + m.tn / 15)),
       ki = Math.max(0.05, 0.4 / (1 + (it.dn || 0) / 5));
@@ -158,11 +160,13 @@
       let fast = false;
       if (p === 3) {
         it.p3ok++;
+        // Süre mikrofonla her zaman kaydedilir (ileride hız ölçümü açılınca eşik buradan çıkar);
+        // hız yalnız ölçüm açıksa değerlendirilir, kapalıyken hız yerine ikinci doğru aranır.
         if (r.mic && r.lat != null) {
-          fast = r.lat <= fastMs(m);
           m.p3.push(Math.round(r.lat));
           if (m.p3.length > 40) m.p3.shift();
-        } else fast = it.p3ok >= 2; // mikrofonsuz: hız yerine ikinci doğru
+        }
+        fast = speedOf(r) && r.lat != null ? r.lat <= fastMs(m) : it.p3ok >= 2;
       }
       let st = it.st;
       if (p === 1) st = Math.max(st, 1);

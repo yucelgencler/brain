@@ -424,4 +424,52 @@ test('Türkçe "O": he / she ikisi de doğru (his / him / her dahil)', () => {
   assert.strictEqual(R.best(['he is a teacher'], R.genderAlts('She is a teacher.')[0]).score, 1);
 });
 
+test('eşleşme: sesteşler, konuşma dili, noktalı kısaltmalar doğru sayılır', () => {
+  assert.strictEqual(R.match('me to', 'Me too.').score, 1);
+  assert.strictEqual(R.match('I am going to play', "I'm gonna play.").score, 1);
+  assert.strictEqual(R.match("I'm gonna play football", "I'm going to play football.").score, 1);
+  assert.strictEqual(R.match('can you here me', 'Can you hear me?').score, 1);
+  assert.strictEqual(R.match('I watch T.V. every evening', 'I watch TV every evening.').score, 1);
+  assert.strictEqual(R.match('four you', 'For you.').score, 1);
+  assert.ok(R.match('I play tennis', 'I play football.').score < 0.8);
+});
+
+test('hız ölçümü kapalıyken (speed: false) yavaş cevap cezalandırılmaz ama süre kaydedilir', () => {
+  const m = C.blank();
+  C.update(
+    m,
+    'q',
+    3,
+    { ok: true, mic: true, speed: false, lat: 7000, lvl: 2, text: 'Is it far?' },
+    1
+  );
+  assert.strictEqual(m.p3.length, 1, 'süre kaydedildi');
+  assert.strictEqual(m.items.q.st, 3, 'tek doğru: Çıkarabiliyor');
+  C.update(
+    m,
+    'q',
+    3,
+    { ok: true, mic: true, speed: false, lat: 7000, lvl: 2, text: 'Is it far?' },
+    2
+  );
+  assert.strictEqual(m.items.q.st, 4, 'hız yerine ikinci doğru: Otomatik');
+  const a = C.blank(),
+    b = C.blank();
+  C.update(
+    a,
+    'q',
+    3,
+    { ok: true, mic: true, speed: false, lat: 800, lvl: 2, text: 'Is it far?' },
+    1
+  );
+  C.update(
+    b,
+    'q',
+    3,
+    { ok: true, mic: true, speed: false, lat: 9000, lvl: 2, text: 'Is it far?' },
+    1
+  );
+  assert.strictEqual(a.theta, b.theta, 'puan süreye bakmaz');
+});
+
 console.log(`\n${passed} test geçti.`);

@@ -36,6 +36,8 @@ Yaklaşık 5–8 dakika. Önce "I play football." gibi 3 basit cümleyi duyup te
 - **Ölçüme göre hareket:** yeni cümleler, başarma ihtimali yaklaşık %55–65 olan (öğrenilebilir: ne bilinen ne çok zor) ve en fazla bir bilinmeyen kelime içerenlerden seçilir; zayıf kelime içerenler öne alınır. Seviye puanı yükseldikçe (ya da seviyedeki cümlelerin %80'i otomatikleşince) bir üst seviye açılır; puan belirgin düşerse bir alt seviyeye inilir.
 - **Pekiştirme:** tur içinde takılınan cümle 2 cümle sonra, o da doğruysa 5 cümle sonra bir kez daha gelir (aralık açılır, en fazla 3 tekrar); ilk kez doğru söylenen yeni cümle birkaç cümle sonra bakmadan (2. aşama) yeniden gelir. Tur kurulurken zayıf kelime ya da zorlandığın yapıyı (açılış kalıbı: "Where is…", "Can I…") içeren, henüz oturmamış cümleler tekrar günü gelmeden öne alınır.
 - **Görünürlük:** Durumum'da tahmini seviye ve güveni; zorlandığın, doğru ama yavaş, rahat cümleler; zayıf ve bildiğin kelimeler; rahat ve zor yapılar. Her listeden "Bunları çalış" ile odaklı antrenman başlar.
+- **Yanlış duyma önlemleri:** sesteşler (to/too, for/four, here/hear…) ve konuşma dili biçimleri (gonna, okay) aynı sayılır; söylenen henüz hedefin tamamı değilken telefon daha uzun dinler (cümle ortası duraksama); yarım kalan cevap bir kez, deneme sayılmadan yeniden dinlenir; kırmızı sonuçta "Doğru söyledim", Durumum'da "Doğru söylemiştim" (son duyulan gösterilir). Türkçeden söylerken he/she ikisi de doğru.
+- **Hız (ayar, varsayılan kapalı):** başta yalnız doğruluk; cevap süreleri her zaman kaydedilir, ölçüm açılınca eşik bunlardan çıkar.
 - **Sınır:** konuşma tanıma bazen yanlış duyar; koç tek cevaba değil birikime bakar. Anlamca değerlendirme yapay zekâ aşamasında gelir.
 
 ## 3. Bugünkü antrenman

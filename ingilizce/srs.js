@@ -82,14 +82,48 @@
     if (bare !== k && !CLASH.has(bare) && !CONTR[bare]) CONTR[bare] = CONTR[k];
   }
 
+  // Konuşma tanımanın sık yazdığı konuşma dili biçimleri
+  const SPOKEN = {
+    gonna: 'going to',
+    wanna: 'want to',
+    gotta: 'got to',
+    cannot: 'can not',
+    okay: 'ok'
+  };
+  // Sesteşler: tanıyıcı bağlamı bilmeden birini seçer ("too" yerine "to"); hepsi aynı sayılır.
+  const HOMO = {
+    too: 'to',
+    2: 'to',
+    4: 'for',
+    hear: 'here',
+    write: 'right',
+    know: 'no',
+    buy: 'by',
+    bye: 'by',
+    sea: 'see',
+    weak: 'week',
+    won: '1',
+    knew: 'new',
+    meat: 'meet',
+    our: 'hour',
+    weight: 'wait',
+    ate: '8',
+    whether: 'weather',
+    wear: 'where'
+  };
   function normWord(w) {
     w = w.toLowerCase().replace(/[’‘`]/g, "'");
-    w = w.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
+    w = w.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '').replace(/\./g, '');
     if (!w) return [];
-    if (CONTR[w]) return CONTR[w].split(' ');
-    if (NUM[w]) return [NUM[w]];
-    w = w.replace(/'/g, '');
-    return w ? [w] : [];
+    if (SPOKEN[w]) return SPOKEN[w].split(' ');
+    let out;
+    if (CONTR[w]) out = CONTR[w].split(' ');
+    else if (NUM[w]) out = [NUM[w]];
+    else {
+      w = w.replace(/'/g, '');
+      out = w ? [w] : [];
+    }
+    return out.map(t => HOMO[t] || t);
   }
 
   // Hedef cümlenin görünen kelimeleri (noktalama hariç)
