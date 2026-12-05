@@ -484,27 +484,7 @@ a {
   text-align: center;
 }
 
-/* yardım, taşıma, ayarlar */
-.help ol {
-  margin: 0;
-  padding-left: 1.2em;
-}
-.help li {
-  margin: 0.5rem 0;
-}
-.hist {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-  background: var(--surface);
-  border-radius: 12px;
-  overflow: hidden;
-}
-.hist td {
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
+/* ayarlar */
 .form {
   display: grid;
   gap: 12px;
@@ -538,18 +518,6 @@ label.switch {
   width: 20px;
   height: 20px;
   accent-color: var(--accent);
-}
-textarea {
-  width: 100%;
-  font:
-    0.8rem/1.4 ui-monospace,
-    monospace;
-  background: var(--surface-2);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px;
-  word-break: break-all;
 }
 .toast {
   position: fixed;

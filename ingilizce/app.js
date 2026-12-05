@@ -1,7 +1,7 @@
 // Hızlı konuşma — bildiğin İngilizce cümleleri hızlı ve kolay çıkarmak.
 // Cümle gelir, söylersin; mikrofon dinler: yeşilse geçer, kırmızıysa doğrusunu dinleyip tekrar söylersin.
 // Sayfalar: ana sayfa (konu seç, kaldığın yer) · #tur (alıştırma) · #k/<konu> (aşamalar, cümleler)
-//           #nasil (kullanım) · #ayar
+//           #ayar
 (function () {
   'use strict';
   const R = window.YI_SRS,
@@ -176,7 +176,6 @@
     const [a, b] = h.split('/');
     if (a === 'tur') return { name: 'run' };
     if (a === 'k' && topicOf(b)) return { name: 'topic', key: b };
-    if (a === 'nasil') return { name: 'help' };
     if (a === 'ayar') return { name: 'settings' };
     return { name: 'home' };
   }
@@ -195,7 +194,6 @@
     document.body.dataset.view = r.name;
     if (r.name === 'run') return renderRun();
     if (r.name === 'topic') return renderTopic(topicOf(r.key));
-    if (r.name === 'help') return renderHelp();
     if (r.name === 'settings') return renderSettings();
     return renderHome();
   }
@@ -259,7 +257,7 @@
       <div class="tgrid">${cards}</div>
       <p class="muted small center">${doneToday ? `Bugün ${doneToday} tur · ` : ''}${st ? `🔥 ${st} gün üst üste · ` : ''}Günde 1–2 tur, 3–4 dakika yeter.</p>
       ${micOn() ? '' : `<p class="muted small center">${MIC.ok ? '🎤 Mikrofonla kontrol kapalı · <a href="#ayar">Aç</a>' : 'Bu tarayıcı konuşmayı tanımıyor; telefonda Chrome ya da Safari tanır.'}</p>`}
-      <nav class="foot" aria-label="Diğer"><a href="#nasil">Nasıl kullanılır</a><a href="#ayar">Ayarlar</a></nav>`;
+      <nav class="foot" aria-label="Diğer"><a href="#ayar">Ayarlar</a></nav>`;
   }
 
   // ---------------- konu: aşamalar ve cümleler
@@ -574,31 +572,6 @@
         TTS.say(it.target);
       }
     });
-  }
-
-  // ---------------- nasıl kullanılır
-  function renderHelp() {
-    $app.innerHTML = `
-      <header class="top"><a class="btn ghost" href="#">← Konular</a></header>
-      <h1>Nasıl kullanılır</h1>
-      <section class="card help">
-        <ol>
-          <li><b>Bir konu seç.</b> Tanışma, yemek, seyahat, iş… Önerilen aşamadan başlar.</li>
-          <li><b>Cümle gelir, sesli söyle.</b> Mikrofon dinler: <span class="w-ok">yeşil ✓</span> ise kendiliğinden geçer; <span class="w-miss">kırmızı ✗</span> ise doğrusunu dinler, tekrar söylersin.</li>
-          <li><b>Takılırsan ↺ Geri getir.</b> Cümleyi yeniden gösterir; ceza yok, yalnız “yardımlı” sayılır. ▶ ve 🐢 ile telaffuzu istediğin kadar dinle.</li>
-          <li><b>Günde 1–2 tur yeter</b> (12 cümle, 3–4 dakika). Her gün az, tek seferde çoktan iyidir.</li>
-          <li><b>Yarıda bırakabilirsin.</b> Kaldığın yer her cümleden sonra kaydedilir; ana sayfada “Devam et” çıkar.</li>
-        </ol>
-      </section>
-      <h2>Dört aşama</h2>
-      <table class="hist"><tbody>
-        ${FL.PHASES.map(p => `<tr><td><b>${p.n} · ${p.name}</b></td><td>${p.how}</td></tr>`).join('')}
-      </tbody></table>
-      <p class="muted small">Bir aşamada son tur en az %80 doğru ve aynı aşamadaki ilk turundan belirgin hızlıysa bir üst aşama önerilir. Hız: cümle bittikten sonra söylemeye başlayana kadar geçen süre.</p>
-      <h2>Telefonda</h2>
-      <p class="muted">Chrome ya da Safari kullan. İlk seferde mikrofon izni sorulur; kontrol için internet gerekir. Mikrofon yoksa söyleyip “Söyledim”e basarsın, doğru mu kendin işaretlersin.</p>
-      <h2>Neden böyle?</h2>
-      <p class="muted">Anlamak ile hızlıca söyleyebilmek ayrı becerilerdir. İkincisi, bildiğin cümleyi sık, kısa ve zorlanarak bellekten çıkarmakla gelişir. Kanıtlar: <a href="https://github.com/yucelgencler/brain/blob/main/ingilizce/KANIT.md" target="_blank" rel="noopener">KANIT.md</a></p>`;
   }
 
   // ---------------- ayarlar
