@@ -490,4 +490,33 @@ test('ilerleme: yeni cümle aynı gün Isın → Hatırla → Çıkar, ertesi g�
   assert.strictEqual(C.levelStatus(m, cat, 1).auto, 1);
 });
 
+test('anlama: Türkçe anlam kontrolü (kökler + olumlu / olumsuz)', () => {
+  const ok = (said, ref) => R.trMeaning([said], ref).ok;
+  assert.ok(ok('kahve içmiyorum', 'Kahve içmem.'));
+  assert.ok(!ok('kahve içerim', 'Kahve içmem.'), 'olumsuz ≠ olumlu');
+  assert.ok(ok('o futbol oynuyor', 'O futbol oynar.'));
+  assert.ok(!ok('futbol izler', 'O futbol oynar.'));
+  assert.ok(ok('şimdi çalışıyorum', 'Şu an çalışıyorum.'));
+  assert.ok(!ok('çalışmıyorum', 'Şu an çalışıyorum.'));
+  assert.ok(ok('onun gelmesine gerek yok', 'Onun gelmesi gerekmiyor.'));
+  assert.ok(ok('yemek yapar mısın', 'Yemek yapabilir misin?'));
+  assert.ok(!ok('bilmiyorum', 'Bir film izledik.'));
+  assert.ok(!R.trNeg('Dinlenmelisin.'), '-meli olumsuz değil');
+});
+
+test('anlama kaydı: basamak değişmez; "anlıyor ama söyleyemiyor" ve yapı tablosunda anlama', () => {
+  const m = C.blank();
+  const cat = FL.CATALOG;
+  const c = cat.find(x => x.g === 'past' && x.f === '-');
+  C.update(m, c.id, 3, { ok: false, mic: true, lvl: c.lvl, text: c.en }, 1);
+  C.listenUpdate(m, c.id, true, 1, c.en);
+  assert.strictEqual(m.items[c.id].st, 0, 'anlamak basamak atlatmaz');
+  const ins = C.insights(m, cat);
+  assert.ok(ins.understandNotSay.includes(c.id));
+  assert.ok(ins.recOnly.length > 0, 'kelimeler: duyunca anladı');
+  const row = C.gramProfile(m, cat).rows.find(r => r.g === 'past');
+  assert.strictEqual(row.cells.anl, 'iyi1');
+  assert.strictEqual(row.n, 1, 'anlama üretim sayısına karışmaz');
+});
+
 console.log(`\n${passed} test geçti.`);

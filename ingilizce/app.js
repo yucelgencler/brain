@@ -223,7 +223,7 @@
   const NATIVE_MIC = {
     ok: true,
     busy: false,
-    listen(done, onStart, expect, onReady) {
+    listen(done, onStart, expect, onReady, lang) {
       if (this.busy) return;
       this.busy = true;
       let fired = false,
@@ -270,7 +270,12 @@
           handles.push(await NSR.addListener('partialResults', onPartial));
           capT = setTimeout(() => finish(last ? null : 'no-speech', last), 8000);
           // start() mikrofon motoru gerçekten çalışınca döner: "şimdi konuş" işareti ancak o zaman.
-          NSR.start({ language: 'en-US', maxResults: 5, partialResults: true, popup: false })
+          NSR.start({
+            language: lang || 'en-US',
+            maxResults: 5,
+            partialResults: true,
+            popup: false
+          })
             .then(() => !fired && onReady && onReady())
             .catch(() => finish(last ? null : 'error', last));
         } catch (e) {
@@ -286,7 +291,7 @@
     ok: !!SRC,
     busy: false,
     r: null,
-    listen(done, onStart, _expect, onReady) {
+    listen(done, onStart, _expect, onReady, lang) {
       if (!SRC || this.busy) return;
       let fired = false;
       const once = (err, alts) => {
@@ -297,7 +302,7 @@
       };
       const r = new SRC();
       this.r = r;
-      r.lang = 'en-US';
+      r.lang = lang || 'en-US';
       r.interimResults = false;
       r.maxAlternatives = 5;
       r.onresult = e =>
@@ -430,6 +435,26 @@
       .slice(0, CO.PB)
       .map(c => Object.assign(FL.itemFor(c.id, 3), { g, f: c.f, who: c.who }));
   }
+  // Anla: aynı cümleyi duyup Türkçe anlamını söylemek. Tekrar et: duyup aynen söylemek (yazı görünmez).
+  function anlaItem(it) {
+    const x = FL.itemFor(it.base, 1);
+    return x && Object.assign(x, { kind: 'anla', p: 1, g: it.g, f: it.f, who: it.who });
+  }
+  function imitateItems() {
+    return GRAM.IMITATE.map((en, i) => ({
+      k: -1,
+      p: 1,
+      t: 'ei',
+      base: null,
+      id: 'ei:' + i,
+      target: en,
+      show: en,
+      tr: '',
+      alt: [],
+      kind: 'ei',
+      n: en.replace(/[.,?!]/g, '').split(/\s+/).length
+    }));
+  }
   function beginPlace() {
     const pst = CO.placeStart(GRAM.STRUCTS.map(x => ({ g: x.g, cefr: x.cefr })));
     // Önce çok basit cümlelerle ısınma ("I play football."): duy ve tekrar et. Kişisel tepki süresi
@@ -438,7 +463,7 @@
       .filter(Boolean)
       .map(c => Object.assign(FL.itemFor(c.id, 1), { warm: true }));
     F = newRound(PLACE_T, 1, warm.concat(placeItems(pst)), 0, [], 'place');
-    Object.assign(F, { pst, pres: [], warm: [] });
+    Object.assign(F, { pst, pres: [], warm: [], anla: [], ei: [] });
     go();
   }
 
@@ -459,7 +484,7 @@
     if (!m.placed)
       main = `<section class="card coach-card">
           <p class="coach-h">👋 Önce seni tanıyayım</p>
-          <p class="muted">Yaklaşık 5–8 dakika. Önce “I play football.” gibi 3 basit cümleyi dinleyip tekrar edeceksin. Sonra Türkçe cümleler gelecek, İngilizcesini söyleyeceksin: temel yapılar (am/is/are, geniş zaman, şimdiki, geçmiş, gelecek…) olumlu, olumsuz ve soru biçimleriyle. Bilmediğinde “Bilmiyorum” de ya da sessiz kal. Koç neyi bildiğini, neyde zorlandığını yapı yapı çıkarır.</p>
+          <p class="muted">Yaklaşık 8–10 dakika, üç bölüm: 1) “I play football.” gibi 3 basit cümleyi dinleyip tekrar et (ısınma). 2) Türkçe cümlelerin İngilizcesini söyle: temel yapılar (am/is/are, geniş zaman, şimdiki, geçmiş, gelecek…) olumlu, olumsuz ve soru biçimleriyle; söyleyemediğin cümleyi bir de İngilizce dinleyip Türkçe anlamını söylersin. 3) Giderek uzayan cümleleri dinleyip aynen tekrar et. Her dinlemede bip sesinden sonra konuş; bilmediğinde “Bilmiyorum” de ya da sessiz kal.</p>
           <button class="btn big ${head ? '' : 'primary glow'}" data-go="place">Seviye testine başla</button>
         </section>`;
     else {
@@ -532,7 +557,7 @@
         const S0 = STRUCT[r.g] || { name: r.g };
         const cell = k =>
           `<td class="c-${r.cells[k]}" title="${/1$/.test(r.cells[k]) ? 'ilk izlenim (az veri)' : r.cells[k]}">${SYM[r.cells[k]]}</td>`;
-        return `<tr><th><b>${esc(S0.name)}</b> <span class="muted small">${r.cefr}</span></th>${cell('+')}${cell('-')}${cell('?')}${cell('3s')}<td><button class="btn small ghost" data-focus="g:${r.g}">Çalış</button></td></tr>`;
+        return `<tr><th><b>${esc(S0.name)}</b> <span class="muted small">${r.cefr}</span></th>${cell('+')}${cell('-')}${cell('?')}${cell('3s')}${cell('anl')}<td><button class="btn small ghost" data-focus="g:${r.g}">Çalış</button></td></tr>`;
       })
       .join('');
     const notes = [];
@@ -583,12 +608,13 @@
         <p class="coach-h">Seviye ${m.level} <span class="muted small">· ${esc(LEVEL_NAME[m.level])}</span></p>
         <p class="muted small">${GP.cefr ? `Tahmini İngilizce seviyen <b>${cefrText(GP.cefr)}</b> (yapılara göre) · ` : ''}koç puanı <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
         <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">Seviye ilerlemesi %${Math.round(lv.pct * 100)}: ${lv.auto} cümle otomatik, ${lv.learning} cümle öğreniliyor (toplam ${lv.total}). Her basamak ilerlemeye sayılır; %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye tamam'}.</span></p>
+        ${m.ei && m.ei.max ? `<p class="muted small">Duyup doğru tekrar edebildiğin en uzun cümle: <b>${m.ei.max} kelime</b> (seviye testi).</p>` : ''}
         <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek. Türkçesinden söyleyebildiğin kelime: <b>${ins.known.length}</b>${ins.said.length ? ` (+${ins.said.length} yeni)` : ''}.</p>
       </section>
       <h2>Yapılar</h2>
       <section class="card gram">
-        <p class="muted small">Türkçesinden kendin söylediklerine göre (duyup tekrar etmek sayılmaz). ✓ rahat · ~ ara sıra · ✗ zorlanıyorsun · · henüz yok. Soluk işaret: ilk izlenim, veri biriktikçe kesinleşir.</p>
-        <table class="gram-t"><thead><tr><th></th><th>olumlu</th><th>olumsuz</th><th>soru</th><th>he/she</th><th></th></tr></thead><tbody>${gramRows}</tbody></table>
+        <p class="muted small">Türkçesinden kendin söylediklerine göre (duyup tekrar etmek sayılmaz). ✓ rahat · ~ ara sıra · ✗ zorlanıyorsun · · henüz yok. Soluk işaret: ilk izlenim, veri biriktikçe kesinleşir. Son sütun: İngilizcesini duyunca anlamını söyleyebildin mi.</p>
+        <table class="gram-t"><thead><tr><th></th><th>olumlu</th><th>olumsuz</th><th>soru</th><th>he/she</th><th>duyunca anlama</th><th></th></tr></thead><tbody>${gramRows}</tbody></table>
       </section>
       <h2>Basamaklar</h2>
       <ul class="card steps-list">${steps}</ul>
@@ -599,9 +625,11 @@
       ${speedOn() ? block('🟡', 'Doğru ama yavaş', ins.slow.length, `<ul class="slist">${sentList(ins.slow)}</ul>`, false, 'slow') : ''}
       ${block('🟢', 'Rahat cümlelerin', ins.easy.length, `<ul class="slist">${sentList(ins.easy)}</ul>`)}
       ${block('⚠️', 'Zayıf kelimeler', ins.weakWords.length, `<p class="chips">${chips(ins.weakWords, w => m.words[w].miss)}</p>`, false, 'words')}
+      ${block('🎧', 'Anlıyor ama söyleyemiyor', ins.understandNotSay.length, `<p class="muted small">İngilizcesini duyunca anladın, Türkçesinden henüz çıkaramadın: koçun öncelikli hedefi.</p><ul class="slist">${sentList(ins.understandNotSay)}</ul>`, ins.understandNotSay.length > 0)}
       ${block('📖', 'Bildiğin kelimeler', ins.known.length, `<p class="muted small">Türkçesinden en az iki farklı günde doğru söylediklerin.</p><p class="chips">${chips(ins.known)}</p>`)}
       ${block('🆕', 'Yeni söylediklerin', ins.said.length, `<p class="muted small">Türkçesinden bir günde söyledin; başka bir gün de söyleyince "bildiğin" olur.</p><p class="chips">${chips(ins.said)}</p>`)}
-      ${block('👂', 'Karşılaştıkların', ins.seenOnly.length, `<p class="muted small">Yalnızca duyup tekrar ettin ya da gördüğün cümlede hatırladın; henüz kendin çıkarmadın.</p><p class="chips">${chips(ins.seenOnly)}</p>`)}
+      ${block('👂', 'Duyunca anladıkların', ins.recOnly.length, `<p class="muted small">İngilizcesini duyunca anlamını söyledin; henüz kendin kullanmadın.</p><p class="chips">${chips(ins.recOnly)}</p>`)}
+      ${block('👁', 'Karşılaştıkların', ins.seenOnly.length, `<p class="muted small">Yalnızca duyup tekrar ettin ya da gördüğün cümlede hatırladın; henüz kendin çıkarmadın.</p><p class="chips">${chips(ins.seenOnly)}</p>`)}
       <div class="actions"><button class="btn primary" data-go="coach" ${m.placed ? '' : 'hidden'}>Bugünkü antrenman</button><button class="btn" data-go="place">Seviye testini ${m.placed ? 'yeniden ' : ''}yap</button></div>`;
     $app
       .querySelectorAll('[data-go]')
@@ -704,6 +732,7 @@
     if (F.paused) return draw();
     if (hands()) keepAwake(true);
     draw();
+    if (it.kind) return TTS.say(it.target, false, () => alive() && cue());
     if (F.phase === 1) TTS.say(it.show, false, () => alive() && cue());
     else if (F.phase === 2) {
       const t = performance.now();
@@ -747,7 +776,8 @@
     F.ready = false;
     F.msg = '';
     const itL = F.items[F.i];
-    const expect = [itL.target]
+    const lang = itL.kind === 'anla' ? 'tr-TR' : 'en-US';
+    const expect = (itL.kind === 'anla' ? [] : [itL.target])
       .concat(itL.alt || [])
       .flatMap(t => ((itL.p || F.phase) === 3 ? [t].concat(R.genderAlts(t)) : [t]));
     MIC.listen(
@@ -777,6 +807,21 @@
           return draw();
         }
         const it = F.items[F.i];
+        if (it.kind === 'anla') {
+          // Türkçe anlam: kelime kökleri + olumlu / olumsuz uyumu (yaklaşık; "Doğru söyledim" ile düzeltilir)
+          const mr = R.trMeaning(alts, it.tr);
+          F.heard = { said: mr.said, score: mr.score, words: [] };
+          F.ok = mr.ok;
+          F.lastHeard = mr.said;
+          F.lastScore = Math.round(mr.score * 100) / 100;
+          F.tries++;
+          if (F.firstOk == null) {
+            F.firstOk = F.ok;
+            F.firstMiss = [];
+            F.firstHeard = F.ok ? null : mr.said;
+          }
+          return reveal();
+        }
         // Kabul edilen diğer söyleyişler (ör. going to / will): en iyi eşleşen hedef sayılır
         // Türkçeden söylerken (3. aşama) "O" he de she de olabilir: ikisi de doğru.
         const targets = [it.target].concat(it.alt || []);
@@ -823,7 +868,8 @@
         F.ready = true;
         tone('go'); // bipten sonra konuş: telefon artık dinliyor, cümlenin başı kaçmaz
         draw();
-      }
+      },
+      lang
     );
     draw();
   }
@@ -836,6 +882,11 @@
     draw();
     if (hands()) tone(F.ok);
     if (F.ok) return setTimeout(() => F && F.seq === seq && next(), F.tries > 1 ? 1200 : 900);
+    if (it.kind) {
+      // Anla / Tekrar et: doğrusu gösterilir (anlamı sesli), yeniden dinlenmez
+      if (it.kind === 'anla' && hands()) TTS.say(it.tr, false, null, 'tr');
+      return setTimeout(() => F && F.seq === seq && next(), 2600);
+    }
     if (F.mode === 'place') return setTimeout(() => F && F.seq === seq && next(), 2200);
     setTimeout(
       () =>
@@ -878,13 +929,24 @@
       cut: !!F.cutOnce,
       st: r ? [r.before, r.after] : null
     });
-    if (F.mode !== 'place') reinforce(it, good, r);
+    if (F.mode !== 'place' && !it.kind) reinforce(it, good, r);
+    // Seviye testi: Türkçesinden söyleyemediğin cümle hemen bir de dinlenir (anlıyor mu?)
+    if (F.mode === 'place' && !good && !it.warm && !it.kind) {
+      const a = anlaItem(it);
+      if (a) F.items.splice(F.i + 1, 0, a);
+    }
     MIC.stop();
     F.i++;
-    if (F.mode === 'place' && F.i >= F.items.length) {
-      CO.placeBlock(F.pst, F.pres.slice(-CO.PB));
-      if (F.pst.done) return finishPlace();
-      F.items.push(...placeItems(F.pst));
+    if (F.mode === 'place') {
+      if (it.kind === 'ei') {
+        const e = F.ei;
+        const twoMiss = e.length >= 2 && !e[e.length - 1].ok && !e[e.length - 2].ok;
+        if (F.i >= F.items.length || twoMiss) return finishPlace();
+      } else if (F.i >= F.items.length) {
+        CO.placeBlock(F.pst, F.pres.slice(-CO.PB));
+        // Yapılar bitti: son bölüm, uzayan cümleleri duyup tekrar etmek
+        F.items.push(...(F.pst.done ? imitateItems() : placeItems(F.pst)));
+      }
     }
     if (F.i >= F.items.length) return finish();
     saveResume();
@@ -894,6 +956,16 @@
   // Koçun kaydı: basamak, takılma, düşürülen kelimeler, hız. Takıldığın cümle aynı turda
   // birkaç cümle sonra bir kez daha gelir (bu tekrar kayda ikinci kez yazılmaz).
   function record(it, good) {
+    if (it && it.kind === 'ei') {
+      F.ei.push({ n: it.n, ok: good });
+      return null;
+    }
+    if (it && it.kind === 'anla') {
+      CO.listenUpdate(S.coach, it.base, good, today(), it.target);
+      if (F.anla) F.anla.push({ g: it.g, f: it.f, ok: good });
+      save();
+      return null;
+    }
     if (!it || !it.base || it.retry) return null;
     const lat = F.help ? null : F.lat;
     const r = CO.update(
@@ -1034,7 +1106,11 @@
     S.flu.resume = null;
     save();
     S.coach.cefr = F.pst.cefr;
+    const eiMax = Math.max(0, ...F.ei.filter(x => x.ok).map(x => x.n));
+    S.coach.ei = { max: eiMax, day: today() };
     logEvent({
+      ei: F.ei,
+      anla: F.anla,
       k: 'seviye-testi',
       result: F.pst.result,
       cefr: F.pst.cefr,
@@ -1049,7 +1125,10 @@
       cefr: F.pst.cefr,
       n: F.pres.length,
       ok: F.pres.filter(x => x.ok).length,
-      sum: CO.placeSummary(F.pst)
+      sum: CO.placeSummary(F.pst),
+      ei: eiMax,
+      eiN: F.ei.length,
+      anla: F.anla
     };
     F.stage = 'end';
     renderEnd();
@@ -1106,13 +1185,17 @@
     const tested = new Set(e.sum.map(b => b.g));
     const rows = GRAM.STRUCTS.map(S0 => {
       const b = e.sum.find(x => x.g === S0.g);
+      const an = (e.anla || []).filter(x => x.g === S0.g);
       const cells = b
         ? b.forms
             .map(
               x =>
                 `<span>${GRAM.FORM_NAME[x.f]}${x.who === '3s' ? ' (he/she)' : ''} ${mark(x.ok)}</span>`
             )
-            .join('')
+            .join('') +
+          (an.length
+            ? `<span class="muted">· duyunca anladı ${an.filter(x => x.ok).length}/${an.length}</span>`
+            : '')
         : '<span class="muted small">henüz denenmedi</span>';
       return `<li class="${b ? (b.pass ? 'pass' : 'fail') : 'skip'}"><span><b>${esc(S0.name)}</b> <span class="muted small">${S0.cefr}</span></span><span class="forms">${cells}</span></li>`;
     }).join('');
@@ -1123,13 +1206,30 @@
         <p class="big">${e.lvl ? `Tahmini: ${cefrText(e.cefr)}` : 'Başlangıç: sıfırdan'}</p>
         <p class="muted small">${e.lvl ? 'Yapılara göre tahmin; resmî sınav sonucu değil. Her antrenmanla güncellenir.' : 'Türkçesinden henüz kurabildiğin cümle olmadı. Basit cümleleri önce dinleyip tekrar ederek öğreneceğiz; bildikçe kendin kurmaya geçeceksin.'}</p>
         <ul class="gram-sum">${rows}</ul>
+        ${e.eiN ? `<p>Duyup doğru tekrar edebildiğin en uzun cümle: <b>${e.ei ? e.ei + ' kelime' : '—'}</b> <span class="muted small">(cümleler 3'ten 13 kelimeye uzadı)</span></p>` : ''}
         <p class="muted small">Türkçesinden ${e.n} cümlenin ${e.ok} tanesini doğru söyledin${tested.size < GRAM.STRUCTS.length ? '; zorlandığın yerden sonraki yapılar denenmedi, antrenmanda sırası gelince ölçülecek' : ''}. Antrenman zorlandığın yapılardan ve ${Math.max(1, e.lvl)}. seviye cümlelerden başlar.</p>
         <button class="btn big primary glow" data-e="start">Bugünkü antrenmana başla</button>
       </section>`;
     $app.querySelector('[data-e="start"]').onclick = () => beginCoach();
   }
   function cefrText(c) {
-    return c ? (c.band === 'A0' ? 'A1 altı' : c.band + (c.plus ? '+' : '')) : '—';
+    return c
+      ? c.band === 'A0'
+        ? c.plus
+          ? "A1'e yakın"
+          : 'A1 altı'
+        : c.band + (c.plus ? '+' : '')
+      : '—';
+  }
+
+  // Seviye testi başlığı: ısınma · yapı · anlama · tekrar et
+  function placeLabel() {
+    const it = F.items[F.i] || {};
+    if (it.warm) return `ısınma · ${F.i + 1}/3`;
+    if (it.kind === 'ei') return `tekrar et · ${F.ei.length + 1}/${GRAM.IMITATE.length}`;
+    const name = esc((STRUCT[it.g] || {}).name || '');
+    if (it.kind === 'anla') return `anlama · ${name}`;
+    return `${Math.min(F.pst.i + 1, F.pst.order.length)}/${F.pst.order.length} · ${name}`;
   }
 
   function draw() {
@@ -1144,7 +1244,17 @@
       main,
       sub = '',
       mainCls = '';
-    if (res) {
+    if (it.kind) {
+      // Anla / Tekrar et: yazı görünmez, yalnız duyulur; sonuçta cümle (ve anlamı) görünür
+      if (res) {
+        main = it.kind === 'ei' && F.heard ? heardWords : esc(it.show);
+        mainCls = F.ok ? 'ok' : 'checked';
+        sub = it.kind === 'anla' ? esc(it.tr) : '';
+      } else {
+        main = '🎧';
+        sub = it.kind === 'anla' ? 'Dinle, Türkçe anlamını söyle' : 'Dinle, aynen tekrar et';
+      }
+    } else if (res) {
       if (F.phase === 3) cue = esc(it.tr);
       if (F.phase === 4) cue = `${esc(it.show)} · ${esc(it.cmd)}`;
       main = F.heard ? heardWords : esc(it.target);
@@ -1200,7 +1310,7 @@
     const pct = Math.round((F.i / F.items.length) * 100);
     $app.innerHTML = `
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
-        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? (F.items[F.i] && F.items[F.i].warm ? `ısınma · ${F.i + 1}/3` : `${F.pst.i + 1}/${F.pst.order.length} · ${esc((STRUCT[F.items[F.i] && F.items[F.i].g] || {}).name || '')}`) : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
+        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? placeLabel() : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
         <button class="btn ghost fs-btn" data-fx="fs" aria-label="Yazı boyu: ${FS_NAME[S.settings.fs || 1]}">A<small>${(S.settings.fs || 1) > 1 ? '+'.repeat(FS.indexOf(S.settings.fs)) : ''}</small></button></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <section class="flu-stage" aria-live="polite">

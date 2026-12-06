@@ -22,9 +22,15 @@ Her cümle için kayıt: kaç kez soruldu, ilk denemede doğru, takılma, son ce
 
 ## 2. Seviye testi (yerleştirme)
 
-Yaklaşık 5–8 dakika. Önce "I play football." gibi 3 basit cümleyi duyup tekrar etme (ısınma: kişisel tepki süresi tabanı). Sonra **temel yapılar** (kaliplar.js) CEFR sırasıyla: am/is/are, geniş zaman, şimdiki zaman, can, was/were (A1) → geçmiş, gelecek, have to, should (A2) → present perfect, if/will (B1). Her yapıdan 3 cümle Türkçeden söylenir: olumlu, olumsuz, soru (en az biri he/she ile). Yapıyı **doğruluk** belirler (3'te 2); hız ayrıca kaydedilir. Art arda 3 yapıda en fazla 1 doğruysa test durur. Sonuç: yapı yapı ve biçim biçim profil, tahmini CEFR (bir bantın yapılarının %75'i biliniyorsa o bant; sonraki banttan biliniyorsa "+"), antrenmanın başlayacağı seviye. Testte takılınan cümleler ilk antrenmanda öne gelir.
+Yaklaşık 8–10 dakika, üç bölüm:
 
-**Yapı profili** (Durumum): her yapı × olumlu / olumsuz / soru / he-she için yalnız Türkçeden kendi çıkardıkları sayılır; ✓ rahat, ~ ara sıra, ✗ zorlanıyor, az veride soluk "ilk izlenim". Antrenman zorlanılan biçimleri ve sıradaki öğrenilecek yapıyı öne alır; her yapıdan "Çalış" ile odaklı antrenman. Dayanaklar: [KANIT.md](KANIT.md) bölüm 7.
+1. **Isınma:** "I play football." gibi 3 basit cümleyi duyup tekrar etme (kişisel tepki süresi tabanı).
+2. **Yapılar:** temel yapılar (kaliplar.js) CEFR sırasıyla: am/is/are, geniş zaman, şimdiki zaman, can, was/were (A1) → geçmiş, gelecek, have to, should (A2) → present perfect, if/will (B1). Her yapıdan 3 cümle Türkçeden söylenir: olumlu, olumsuz, soru (en az biri he/she ile). Yapıyı **doğruluk** belirler (3'te 2). Söylenemeyen cümle hemen **"Dinle, Türkçesini söyle"** olarak sorulur: İngilizcesini duyup anlamını Türkçe söylemek (tr-TR tanıma; kelime kökleri + olumlu / olumsuz uyumu). Böylece "anlıyor ama söyleyemiyor" ile "anlamıyor" ayrılır. Art arda 3 yapıda en fazla 1 doğruysa bölüm durur.
+3. **Tekrar et:** 3'ten 13 kelimeye uzayan 8 cümle yalnız duyulur, aynen tekrar edilir (yazı görünmez); art arda 2 takılmada durur. Ölçü: doğru tekrar edilen en uzun cümle (elicited imitation; Erlam 2006).
+
+Sonuç: yapı yapı ve biçim biçim profil, yapı başına "duyunca anladı", en uzun tekrar, tahmini CEFR (bir bantın yapılarının %75'i biliniyorsa o bant; sonraki banttan biliniyorsa "+"; A1'in bir kısmı "A1'e yakın"), antrenmanın başlayacağı seviye. Testte takılınan cümleler ilk antrenmanda öne gelir.
+
+**Yapı profili** (Durumum): her yapı × olumlu / olumsuz / soru / he-she ve duyunca anlama için yalnız Türkçeden kendi çıkardıkları sayılır; ✓ rahat, ~ ara sıra, ✗ zorlanıyor, az veride soluk "ilk izlenim". Antrenman zorlanılan biçimleri ve sıradaki öğrenilecek yapıyı öne alır; her yapıdan "Çalış" ile odaklı antrenman. Dayanaklar: [KANIT.md](KANIT.md) bölüm 7.
 
 ## 2b. Ölçme: koç seni ne kadar doğru tanıyor
 

@@ -98,7 +98,8 @@
   // (İleride: dinleme testinde anlamını seçmek "tanıyor", İngilizce soruya İngilizce cevap üretim kanıtı.)
   const wordKnown = w => !!w && (w.days || []).length >= 2 && w.miss <= w.prod;
   const wordSaid = w => !!w && w.prod >= 1 && !wordKnown(w);
-  const wordSeenOnly = w => !!w && !w.prod && w.seen >= 1;
+  const wordSeenOnly = w => !!w && !w.prod && !w.rec && w.seen >= 1;
+  const wordRecOnly = w => !!w && !w.prod && w.rec >= 1;
   const wordFamiliar = w => !!w && (w.seen >= 1 || w.prod >= 1);
   const wordWeak = w => !!w && w.miss >= 2 && w.miss > (w.prod || 0) / 2;
   // Bir cümlede henüz hiç karşılaşılmamış kelime sayısı
@@ -341,6 +342,24 @@
     return order(m, ids.slice(0, 3), ids, rnd);
   }
 
+  // ---- anlama ("Dinle, Türkçesini söyle"): İngilizce cümleyi duyup anlamını Türkçe söylemek.
+  // Üretimden ayrı tutulur (basamak değişmez): kelimeler "tanıyor" (rec), cümle ln / lok.
+  // Laufer & Goldstein (2004): anlamı hatırlamak (passive recall), kendin çıkarmaktan bir alt basamak.
+  function listenUpdate(m, id, ok, today, text) {
+    const it =
+      m.items[id] ||
+      (m.items[id] = { st: 0, n: 0, ok: 0, miss: 0, due: today, lats: [], w: {}, p3ok: 0 });
+    it.ln = (it.ln || 0) + 1;
+    if (ok) it.lok = (it.lok || 0) + 1;
+    it.llast = today;
+    if (ok)
+      for (const w of new Set(toks(text))) {
+        const k = (m.words[w] = m.words[w] || { seen: 0, prod: 0, days: [], miss: 0 });
+        k.rec = (k.rec || 0) + 1;
+      }
+    return it;
+  }
+
   // ---- seviye testi: yapı merdiveni. Temel yapılar CEFR sırasıyla (am/is/are → geniş zaman → … → if/will);
   // her yapıdan PB (3) cümle Türkçeden söylenir: olumlu, olumsuz, soru (biri he/she ile).
   // Yapıyı DOĞRULUK belirler (3'te 2 = biliyor); hız ayrıca kaydedilir, cümlenin basamağını belirler.
@@ -399,9 +418,9 @@
     }
     return { band, plus };
   }
-  // Antrenmanın başlayacağı seviye (cümle uzunluğu): A0 → 0 (sıfırdan), A1 → 1, A1+/A2 → 2, A2+ → 3, B1 → 4.
+  // Antrenmanın başlayacağı seviye (cümle uzunluğu): A0 → 0 (sıfırdan), A1'e yakın / A1 → 1, A1+/A2 → 2, A2+ → 3, B1 → 4.
   function levelFromCefr(c) {
-    if (!c || c.band === 'A0') return 0;
+    if (!c || c.band === 'A0') return c && c.plus ? 1 : 0;
     if (c.band === 'A1') return c.plus ? 2 : 1;
     if (c.band === 'A2') return c.plus ? 3 : 2;
     return 4;
@@ -428,10 +447,14 @@
           cefr: c.cefr,
           n: 0,
           ok: 0,
-          cells: { '+': [0, 0], '-': [0, 0], '?': [0, 0], '3s': [0, 0] }
+          cells: { '+': [0, 0], '-': [0, 0], '?': [0, 0], '3s': [0, 0], anl: [0, 0] }
         };
       }
       const it = m.items[c.id];
+      if (it && it.ln) {
+        by[c.g].cells.anl[0] += it.ln;
+        by[c.g].cells.anl[1] += it.lok || 0;
+      }
       if (!it || !it.pn) continue;
       const x = by[c.g];
       x.n += it.pn;
@@ -555,6 +578,16 @@
     const seenOnly = Object.keys(m.words)
       .filter(w => wordSeenOnly(m.words[w]))
       .sort();
+    const recOnly = Object.keys(m.words)
+      .filter(w => wordRecOnly(m.words[w]))
+      .sort();
+    // Anlıyor ama söyleyemiyor: duyunca anladığı, Türkçesinden çıkaramadığı cümleler
+    const understandNotSay = catalog
+      .filter(c => {
+        const x = m.items[c.id];
+        return x && x.lok > 0 && (x.pn || 0) > 0 && !(x.pok > 0);
+      })
+      .map(c => c.id);
     const weakWords = Object.keys(m.words)
       .filter(w => wordWeak(m.words[w]))
       .sort((a, b) => m.words[b].miss - m.words[a].miss);
@@ -577,6 +610,8 @@
       known,
       said,
       seenOnly,
+      recOnly,
+      understandNotSay,
       weakWords,
       easyStructs: structs.filter(x => x.avg >= 3.5).sort((a, b) => b.avg - a.avg),
       hardStructs: structs
@@ -612,6 +647,7 @@
     placeSummary,
     gramProfile,
     levelFromCefr,
+    listenUpdate,
     placeStart,
     placeBlock,
     levelStatus,

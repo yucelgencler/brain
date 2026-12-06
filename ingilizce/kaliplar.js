@@ -265,5 +265,18 @@
   // Isınma: önce duyup tekrar edilen çok basit cümleler (seviye testinin başı).
   const WARM = ['I play football.', "I'm tired.", 'I can swim.'];
 
-  return { STRUCTS, FORM_NAME, CEFR, WARM };
+  // Seviye testinin son bölümü: duyup tekrar etme, cümleler giderek uzar (elicited imitation;
+  // Erlam 2006, Yan vd. 2016). Ölçü: doğru tekrar edilebilen en uzun cümle. Cümleler katalogda yok.
+  const IMITATE = [
+    'I like coffee.',
+    'She works in a bank.',
+    'We are going to the cinema.',
+    "I didn't see him at the party.",
+    'Can you tell me where the station is?',
+    'My brother has been living in London for two years.',
+    'If the weather is nice tomorrow, we will go to the beach.',
+    'I would have called you yesterday if I had known about the meeting.'
+  ];
+
+  return { STRUCTS, FORM_NAME, CEFR, WARM, IMITATE };
 });

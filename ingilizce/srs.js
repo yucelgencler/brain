@@ -254,5 +254,71 @@
     return [...new Set([swap('his'), swap('him')])].filter(x => x !== s);
   }
 
-  return { dayOf, match, best, words, tokens: flat, rng, shuffle, streak, looseOk, genderAlts };
+  // ---- Türkçe anlam kontrolü ("Dinle, Türkçesini söyle"): Türkçe çok biçimli olduğundan kelime kökleri
+  // (ilk 4 harf) aranır; olumlu / olumsuz uyumu ayrıca kontrol edilir ("içer" ≠ "içmez").
+  // Yaklaşık bir kontrol: yanlış sayılırsa kullanıcı "Doğru söyledim" ile düzeltebilir.
+  const TR_STOP = new Set(
+    'o ben sen biz siz onlar bir bu şu mi mı mu mü misin mısın musun müsün miyim mıyım ve da de ile çok şu an genelde her benim senin onun bana sana ona beni seni onu bizi'.split(
+      ' '
+    )
+  );
+  function trTok(s) {
+    return String(s || '')
+      .toLocaleLowerCase('tr-TR')
+      .replace(/[’'`]/g, ' ')
+      .replace(/[^a-zçğıöşü0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+  function trKeys(ref) {
+    return [...new Set(trTok(ref).filter(w => !TR_STOP.has(w) && w.length >= 2))];
+  }
+  // Aynı kökten mi: ortak başlangıç kısa kelimede (≤ 4 harf) en az 2, uzunda en az 3 harf
+  // ("içmem" ~ "içmiyorum", "oynar" ~ "oynuyor", "değilim" ~ "değil").
+  function sameRoot(ref, w) {
+    let i = 0;
+    while (i < ref.length && i < w.length && ref[i] === w[i]) i++;
+    return i >= (ref.length <= 4 ? 2 : 3) && w.length >= 2;
+  }
+  // Olumsuzluk: değil / yok / -me- (-mez, -miyor, -medi, -meyecek, -memiş, -mem…); -meli zorunluluktur, sayılmaz
+  function trNeg(s) {
+    return trTok(s).some(
+      w =>
+        w === 'değil' ||
+        w.startsWith('değil') ||
+        w === 'yok' ||
+        /m[ıiuü]yor/.test(w) ||
+        /[^aeıioöuü]?m[ae](z|d[ıiuü]|y[ae]c|m[ıiuü]ş|s[ıi]n|m(?!ek|ak))/.test(w.slice(2))
+    );
+  }
+  function trMeaning(alts, ref) {
+    const keys = trKeys(ref);
+    const neg = trNeg(ref);
+    let best = { ok: false, score: 0, said: (alts && alts[0]) || '' };
+    for (const a of alts || []) {
+      const ws = trTok(a);
+      const hit = keys.filter(k => ws.some(w => sameRoot(k, w)));
+      const score = keys.length ? hit.length / keys.length : 0;
+      const ok = score >= 0.6 && trNeg(a) === neg;
+      if (ok && !best.ok) best = { ok, score, said: a };
+      else if (!best.ok && score > best.score) best = { ok, score, said: a };
+    }
+    return best;
+  }
+
+  return {
+    dayOf,
+    match,
+    best,
+    words,
+    tokens: flat,
+    rng,
+    shuffle,
+    streak,
+    looseOk,
+    genderAlts,
+    trMeaning,
+    trKeys,
+    trNeg
+  };
 });
