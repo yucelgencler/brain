@@ -255,7 +255,7 @@
         clearTimeout(quietT);
         // Söylenen henüz hedefin tamamı gibi görünmüyorsa (cümle ortasında duraksama) daha uzun bekle.
         const done1 = !expect || expect.some(t => R.best(m, t).score >= 0.8);
-        quietT = setTimeout(() => finish(null, last), done1 ? 1100 : 2000);
+        quietT = setTimeout(() => finish(null, last), done1 ? 1100 : 1600);
       };
       (async () => {
         try {
@@ -957,6 +957,20 @@
   function reveal() {
     const it = F.items[F.i];
     const seq = F.seq;
+    // Türkçeden / dönüştürerek söylerken yanlışta: tam cümle gösterilmez; hemen ipucu (takılınan yerden)
+    const ph = it.p || F.phase;
+    if (
+      !F.ok &&
+      !it.kind &&
+      F.mode !== 'place' &&
+      ph >= 3 &&
+      micOn() &&
+      F.tries < 3 &&
+      (F.hintLv || 0) < 2
+    ) {
+      if (hands()) tone(false);
+      return giveHint(seq);
+    }
     F.stage = 'result';
     draw();
     if (hands()) tone(F.ok);
@@ -970,10 +984,6 @@
     }
     // Seviye testi: doğrusu sesli okunur, kırmızı/yeşil kelimeler okuma bitince 2 sn daha ekranda kalır
     if (F.mode === 'place') return sayThenNext(it.target, null, seq, 2000);
-    // Türkçeden / dönüştürerek söylerken: tam cümle yerine önce ipucu (ilk kelime, sonra yarısı)
-    const ph = it.p || F.phase;
-    if (ph >= 3 && micOn() && F.tries < 3 && (F.hintLv || 0) < 2)
-      return setTimeout(() => F && F.seq === seq && giveHint(seq), hands() ? 350 : 500);
     setTimeout(
       () =>
         F &&
@@ -1319,6 +1329,8 @@
   // Doğru söylediğin kelimeler yerinde kalır, takıldığın yer açılır, gerisi boşluk ("She's ___ dinner").
   // Cevap yoksa ipucu cümleden cümleye başından, ortasından ya da sonundan gelir.
   // 1. ipucu: bir kelime · 2. ipucu: eksiklerin yarısı · 3. tam cümle.
+  // Ortadan ipucu verirken işlev kelimeleri yerine anlam taşıyan kelime açılır ("the" değil "hotel")
+  const FUNC = new Set('a an the to of in on at for my your his her our their it'.split(' '));
   function hintFor(target, lv, heard, seed) {
     const w = R.words(target);
     if (lv >= 3 || w.length <= 2) return { text: target, say: target };
@@ -1338,7 +1350,13 @@
           ? miss
           : where === 'son'
             ? miss.slice().reverse()
-            : miss.slice().sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+            : miss
+                .slice()
+                .sort(
+                  (a, b) =>
+                    FUNC.has(w[a].toLowerCase()) - FUNC.has(w[b].toLowerCase()) ||
+                    Math.abs(a - mid) - Math.abs(b - mid)
+                );
     }
     const k = lv === 1 ? 1 : Math.max(2, Math.ceil(miss.length / 2));
     const add = order.slice(0, k);
@@ -1367,6 +1385,8 @@
     const h = hintFor(it.target, F.hintLv, F.heard, (it.base || '').length + F.i);
     F.hint = h.text;
     F.help = true;
+    F.stage = 'hint';
+    F.msg = F.heard && F.heard.said ? `Duyduğum: “${F.heard.said}”` : '';
     draw();
     const go = () => {
       if (!F || F.seq !== seq || !micOn()) return;
@@ -1432,7 +1452,7 @@
       main = F.heard ? heardWords : esc(it.target);
       mainCls = F.ok ? 'ok' : F.heard ? 'checked' : '';
       if (F.phase <= 2) sub = esc(it.tr);
-      else if (F.hint) sub = `İpucu: <b>${esc(F.hint)}</b>`;
+      else if (F.hint) sub = `<span class="hint">${esc(F.hint)}</span>`;
     } else if (F.phase === 1) {
       main = esc(it.show);
       sub = F.stage === 'show' ? '' : esc(it.tr); // anlam, cümle okunduktan sonra küçük ve soluk
@@ -1442,11 +1462,11 @@
       sub = F.stage === 'show' ? '' : 'Şimdi bakmadan söyle';
     } else if (F.phase === 3) {
       main = esc(it.tr);
-      sub = F.hint ? `İpucu: <b>${esc(F.hint)}</b>` : 'İngilizce söyle';
+      sub = F.hint ? `<span class="hint">${esc(F.hint)}</span>` : 'İngilizce söyle';
     } else {
       cue = `<span class="tag big-tag">${esc(it.cmd)}</span>`;
       main = esc(it.show);
-      sub = F.hint ? `İpucu: <b>${esc(F.hint)}</b>` : 'Değiştirip söyle';
+      sub = F.hint ? `<span class="hint">${esc(F.hint)}</span>` : 'Değiştirip söyle';
     }
     let status = '';
     if (F.listening)

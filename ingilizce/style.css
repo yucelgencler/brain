@@ -801,3 +801,14 @@ label.switch {
   margin: 0;
   padding: 0.25rem 0.6rem;
 }
+.flu-sub .hint {
+  display: inline-block;
+  margin-top: 0.3em;
+  padding: 0.15em 0.6em;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 1.3em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
