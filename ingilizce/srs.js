@@ -36,18 +36,44 @@
   };
   const CONTR = {
     "i'm": 'i am',
-    "i'd": 'i would',
+    "i'd": "i 'd",
     "i'll": 'i will',
     "i've": 'i have',
     "you're": 'you are',
     "we're": 'we are',
     "we'll": 'we will',
     "they're": 'they are',
-    "it's": 'it is',
-    "that's": 'that is',
-    "what's": 'what is',
-    "there's": 'there is',
-    "here's": 'here is',
+    // "'s" hem is hem has, "'d" hem would hem had olabilir: eşleşmede ikisi de kabul (bkz. same)
+    "he's": "he 's",
+    "she's": "she 's",
+    "it's": "it 's",
+    "that's": "that 's",
+    "what's": "what 's",
+    "where's": "where 's",
+    "who's": "who 's",
+    "how's": "how 's",
+    "there's": "there 's",
+    "here's": "here 's",
+    "he'd": "he 'd",
+    "she'd": "she 'd",
+    "you'd": "you 'd",
+    "we'd": "we 'd",
+    "they'd": "they 'd",
+    "he'll": 'he will',
+    "she'll": 'she will',
+    "it'll": 'it will',
+    "you'll": 'you will',
+    "they'll": 'they will',
+    "you've": 'you have',
+    "we've": 'we have',
+    "they've": 'they have',
+    "wasn't": 'was not',
+    "weren't": 'were not',
+    "hadn't": 'had not',
+    "couldn't": 'could not',
+    "wouldn't": 'would not',
+    "shouldn't": 'should not',
+    "mustn't": 'must not',
     "let's": 'let us',
     "don't": 'do not',
     "doesn't": 'does not',
@@ -142,6 +168,13 @@
     return out;
   }
 
+  // İki kelime aynı mı: "'s" = is / has, "'d" = would / had
+  const S_FORMS = { "'s": ['is', 'has'], "'d": ['would', 'had'] };
+  function same(a, b) {
+    if (a === b) return true;
+    return (S_FORMS[a] || []).includes(b) || (S_FORMS[b] || []).includes(a);
+  }
+
   // Söylenen ile hedefi kelime kelime eşle (en uzun ortak alt dizi).
   // score: hedef kelimelerin ne kadarı doğru sırayla söylendi. words: hedefin her kelimesi doğru mu.
   function match(said, target) {
@@ -155,12 +188,12 @@
     for (let i = 0; i <= n; i++) L.push(new Array(m + 1).fill(0));
     for (let i = n - 1; i >= 0; i--)
       for (let j = m - 1; j >= 0; j--)
-        L[i][j] = tt[i].t === st[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+        L[i][j] = same(tt[i].t, st[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
     const hit = new Array(n).fill(false);
     let i = 0,
       j = 0;
     while (i < n && j < m) {
-      if (tt[i].t === st[j]) {
+      if (same(tt[i].t, st[j])) {
         hit[i] = true;
         i++;
         j++;
@@ -213,6 +246,7 @@
   // (I'd like / I want / I'll have / can I have / could I have…), "please" ve a/an/the/some önemsenmez.
   const REQ = [
     ['i', 'would', 'like'],
+    ['i', "'d", 'like'],
     ['i', 'want'],
     ['i', 'will', 'have'],
     ['can', 'i', 'have'],

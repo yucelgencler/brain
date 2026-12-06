@@ -519,4 +519,14 @@ test('anlama kaydı: basamak değişmez; "anlıyor ama söyleyemiyor" ve yapı t
   assert.strictEqual(row.n, 1, 'anlama üretim sayısına karışmaz');
 });
 
+test("eşleşme: kısaltmalar — he's / she's (is ya da has), 'd (would / had), wasn't…", () => {
+  assert.strictEqual(R.match('He is cooking dinner', "He's cooking dinner.").score, 1);
+  assert.strictEqual(R.match("She's just arrived", 'She has just arrived.').score, 1);
+  assert.strictEqual(R.match("she's a teacher", 'She is a teacher.').score, 1);
+  assert.strictEqual(R.match("I'd like a coffee", 'I would like a coffee.').score, 1);
+  assert.strictEqual(R.match('I was not at home', "I wasn't at home.").score, 1);
+  assert.strictEqual(R.match("they'll come", 'They will come.').score, 1);
+  assert.ok(R.match('she was a teacher', 'She is a teacher.').score < 1);
+});
+
 console.log(`\n${passed} test geçti.`);
