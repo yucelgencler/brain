@@ -43,6 +43,19 @@ public class SpeechRecognition: CAPPlugin, CAPBridgedPlugin {
         ])
     }
 
+    // Hızlı Konuşma: tek ses oturumu. Kayıt + çalma; kulaklık (kablolu / Bluetooth) varsa ses ve mikrofon
+    // oradan, yoksa hoparlör. Okuma eklentisi de bu oturumu kullanır: ses kulaklıktan hoparlöre kaymaz.
+    static func configureAudioSession() {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playAndRecord, mode: .default,
+                           options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
+        try? s.setActive(true)
+    }
+
+    override public func load() {
+        SpeechRecognition.configureAudioSession()
+    }
+
     // Hızlı Konuşma düzeltmesi: her dinlemenin kendi kimliği var. Önceki dinlemenin geç gelen
     // "bitti/hata" bildirimi yenisinin nesnelerini silemez; zorla açma (!) yok, çökme yok.
     private var session: UUID?
@@ -83,7 +96,8 @@ public class SpeechRecognition: CAPPlugin, CAPBridgedPlugin {
 
             let audioSession: AVAudioSession = AVAudioSession.sharedInstance()
             do {
-                try audioSession.setCategory(AVAudioSession.Category.playAndRecord, options: AVAudioSession.CategoryOptions.defaultToSpeaker)
+                try audioSession.setCategory(AVAudioSession.Category.playAndRecord, mode: .default,
+                                             options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
                 try audioSession.setMode(AVAudioSession.Mode.default)
                 do {
                     try audioSession.setActive(true, options: AVAudioSession.SetActiveOptions.notifyOthersOnDeactivation)

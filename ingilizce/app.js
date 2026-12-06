@@ -132,7 +132,50 @@
     }
   }
   let wake = null;
+  // Cep modu (eller serbest): ekran açık kalır ama kapkara, dokunuşlar yok sayılır (cepte yanlışlıkla basılmasın).
+  // Çıkmak için ekrana 2 sn basılı tut. Tur arka planda sürer; ses ve dinleme kulaklıktan.
+  function pocket(on) {
+    let el = document.getElementById('pocket');
+    if (!on) {
+      if (el) el.remove();
+      return;
+    }
+    keepAwake(true);
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'pocket';
+    el.innerHTML = '<p>Cep modu · çıkmak için 2 sn basılı tut</p>';
+    let t = 0;
+    const down = e => {
+      e.preventDefault();
+      el.classList.add('hold');
+      t = setTimeout(() => pocket(false), 2000);
+    };
+    const up = e => {
+      e.preventDefault();
+      el.classList.remove('hold');
+      clearTimeout(t);
+    };
+    el.addEventListener('touchstart', down, { passive: false });
+    el.addEventListener('touchend', up, { passive: false });
+    el.addEventListener('touchcancel', up, { passive: false });
+    el.addEventListener('mousedown', down);
+    el.addEventListener('mouseup', up);
+    el.addEventListener('click', e => e.preventDefault());
+    document.body.appendChild(el);
+  }
+
   async function keepAwake(on) {
+    // Telefonda: ekran kendiliğinden kararmasın (yerel); tarayıcıda Wake Lock
+    const KA = NATIVE && CAP.Plugins.KeepAwake;
+    if (KA) {
+      try {
+        await (on ? KA.keepAwake() : KA.allowSleep());
+      } catch (e) {
+        /* desteklenmiyor */
+      }
+      return;
+    }
     try {
       if (on && !wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
       if (!on && wake) {
@@ -371,6 +414,7 @@
   window.addEventListener('hashchange', () => {
     if (route().name !== 'run') {
       keepAwake(false);
+      pocket(false);
       F = null;
       MIC.stop();
       TTS.cancel();
@@ -1547,7 +1591,7 @@
     if (hands())
       bar = F.paused
         ? `<a class="btn" href="#">Bitir</a><button class="btn primary" data-fx="resume">▶ Devam</button>`
-        : `<button class="btn" data-fx="pause">⏸ Durdur</button><button class="btn" data-fx="skip">Sonraki →</button>`;
+        : `<button class="btn" data-fx="pause">⏸ Durdur</button><button class="btn" data-fx="pocket">🌙 Cep</button><button class="btn" data-fx="skip">Sonraki →</button>`;
     else if (selfCheck)
       bar = `<button class="btn bad" data-fx="no">✗ Değil</button><button class="btn primary" data-fx="yes">✓ Doğru</button>`;
     else if (res)
@@ -1581,6 +1625,7 @@
     const on = (a, f) => q(a) && (q(a).onclick = f);
     on('next', () => next());
     on('pause', () => pauseRun());
+    on('pocket', () => pocket(true));
     on('resume', () => {
       F.paused = false;
       start();

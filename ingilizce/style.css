@@ -812,3 +812,24 @@ label.switch {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
+#pocket {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#pocket p {
+  color: #333;
+  font-size: 0.85rem;
+  margin: 0 0 2.5rem;
+  transition: color 0.3s;
+}
+#pocket.hold p {
+  color: #888;
+}
