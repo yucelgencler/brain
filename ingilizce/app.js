@@ -363,8 +363,7 @@
     clearTimeout(toastT);
     toastT = setTimeout(() => ($toast.hidden = true), 3200);
   }
-  const play = (t, slow) =>
-    `<button class="btn icon" data-say="${esc(t)}" ${slow ? 'data-slow="1"' : ''} aria-label="${slow ? 'Yavaş dinle' : 'Dinle'}">${slow ? '🐢' : '▶'}</button>`;
+  const play = t => `<button class="btn icon" data-say="${esc(t)}" aria-label="Dinle">▶</button>`;
   const diffHtml = m =>
     m.words.map(x => `<span class="${x.ok ? 'w-ok' : 'w-miss'}">${esc(x.w)}</span>`).join(' ');
 
@@ -1584,7 +1583,7 @@
         <p class="flu-sub">${sub}</p>
         <div class="flu-bar ${showBar ? '' : 'off'}">${showBar ? `<i style="animation-duration:${FL.showMs(it.show)}ms"></i>` : ''}</div>
         <p class="flu-status">${status}</p>
-        <div class="actions center flu-sound ${showSound ? '' : 'off'}">${play(it.target)}${play(it.target, true)}</div>
+        <div class="actions center flu-sound ${showSound ? '' : 'off'}">${play(it.target)}</div>
       </section>
       <div class="flu-actions">${bar}</div>`;
     const q = a => $app.querySelector(`[data-fx="${a}"]`);
@@ -1820,7 +1819,7 @@
   // ---------------- ortak tıklama
   document.addEventListener('click', e => {
     const s = e.target.closest('[data-say]');
-    if (s) TTS.say(s.dataset.say, !!s.dataset.slow);
+    if (s) TTS.say(s.dataset.say);
   });
 
   render();
