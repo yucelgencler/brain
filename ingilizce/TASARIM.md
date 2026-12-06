@@ -83,7 +83,7 @@ Bir seviyedeki cümlelerin %80'i Otomatik olunca bir üst seviye açılır.
 
 ## 6. Kullanım koşulları
 
-Eller serbest (sesli ipucu, tonla sonuç, kendiliğinden akış, ekran açık), büyük yazı, kaldığın yerden devam, sabit ekran, iPhone uygulaması (telefonun kendi konuşma tanıması).
+Eller serbest (sesli ipucu, tonla sonuç, kendiliğinden akış, ekran açık; sesli komutlar: "I don't know" / "bilmiyorum" → ipucu, "hint", "repeat", "skip"; hedef cümle aynı kelimeyi içeriyorsa komut sayılmaz), büyük yazı, kaldığın yerden devam, sabit ekran, iPhone uygulaması (telefonun kendi konuşma tanıması).
 
 ## 7. Hazır cümlelerin ötesi: yapay zekâ katmanı
 

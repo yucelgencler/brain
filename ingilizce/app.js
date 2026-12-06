@@ -546,7 +546,7 @@
       ${
         MIC.ok
           ? `<label class="card hands ${S.settings.hands ? 'on' : ''}"><input type="checkbox" id="hHands" ${S.settings.hands ? 'checked' : ''} />
-          <span><b>🎧 Eller serbest</b><span class="muted small">Ekrana bakmadan, dokunmadan: ipuçları sesli, sonuç tonla, tur kendiliğinden akar. Koşu bandı, yürüyüş.</span></span></label>`
+          <span><b>🎧 Eller serbest</b><span class="muted small">Ekrana bakmadan, dokunmadan: ipuçları sesli, sonuç tonla, tur kendiliğinden akar. Koşu bandı, yürüyüş. Sesli komutlar: “I don't know” (ipucu), “repeat” (yeniden), “skip” (geç).</span></span></label>`
           : ''
       }
       ${micOn() ? '' : `<p class="muted small center">${MIC.ok ? '🎤 Mikrofonla kontrol kapalı · <a href="#ayar">Aç</a>' : 'Bu tarayıcı konuşmayı tanımıyor; telefonda Chrome ya da Safari tanır.'}</p>`}
@@ -853,6 +853,9 @@
           return draw();
         }
         const it = F.items[F.i];
+        // Sesli komut (dokunmadan): "I don't know" / "bilmiyorum", "hint", "repeat", "skip"
+        const cmd = voiceCommand(alts, it);
+        if (cmd) return runCommand(cmd, seq);
         if (it.kind === 'anla') {
           // Türkçe anlam: kelime kökleri + olumlu / olumsuz uyumu (yaklaşık; "Doğru söyledim" ile düzeltilir)
           const mr = R.trMeaning(alts, it.tr);
@@ -936,6 +939,65 @@
   }
 
   // Yeşil: kısa bir an gösterip sonrakine geç. Kırmızı: doğrusunu dinlet, sonra yeniden dinle (en çok 3 deneme).
+  // ---- sesli komutlar: ekrana dokunmadan yönetmek için. Hedef cümle aynı kelimeleri içeriyorsa komut sayılmaz.
+  // İngilizce tanıyıcı Türkçe "bilmiyorum"u bozuk yazar ("Dil Meru", "Bill me your"): bilinen biçimler de tanınır.
+  const CMDS = [
+    ['dunno', /\b(i don'?t know|don'?t know|no idea|pass)\b|bilmiyor|bil ?mi|dil ?mer|bill me/],
+    ['hint', /\b(hint|help|help me|clue|ipucu)\b/],
+    ['repeat', /\b(repeat|again|say it again|one more time|tekrar)\b/],
+    ['skip', /\b(skip|next|geç)\b/]
+  ];
+  function voiceCommand(alts, it) {
+    const said = String((alts && alts[0]) || '').toLowerCase();
+    if (!said || said.split(/\s+/).length > 6) return null;
+    const tgt = [it.target, it.tr || '']
+      .concat(it.answers || [])
+      .join(' ')
+      .toLowerCase();
+    for (const [name, re] of CMDS) if (re.test(said) && !re.test(tgt)) return name;
+    return null;
+  }
+  function runCommand(cmd, seq) {
+    const it = F.items[F.i];
+    const ph = it.p || F.phase;
+    F.listening = false;
+    if (cmd === 'repeat') {
+      // Soruyu yeniden oku, yeniden dinle (deneme sayılmaz)
+      const text = it.kind ? it.target : ph === 3 ? it.tr : ph === 4 ? `${it.show}` : it.show;
+      const lang = !it.kind && ph === 3 ? 'tr' : undefined;
+      F.msg = '';
+      draw();
+      return TTS.say(text, false, () => F && F.seq === seq && micOn() && listen(), lang);
+    }
+    if (cmd === 'skip' || F.mode === 'place' || it.kind) {
+      // Geç / seviye testinde bilmiyorum: doğrusu gösterilir, sıradakine
+      F.help = true;
+      F.ok = false;
+      if (F.firstOk == null) F.firstOk = false;
+      if (cmd === 'skip' && F.mode !== 'place') return next(false);
+      F.stage = 'result';
+      F.heard = null;
+      draw();
+      return sayThenNext(
+        it.kind === 'anla' ? it.tr : it.target,
+        it.kind === 'anla' ? 'tr' : null,
+        seq,
+        1500
+      );
+    }
+    // Antrenmanda "bilmiyorum" / "ipucu": kademeli ipucu (deneme sayılmaz); ipuçları bittiyse doğrusu
+    if (ph >= 3 && (F.hintLv || 0) < 2) return giveHint(seq);
+    F.help = true;
+    F.ok = false;
+    if (F.firstOk == null) F.firstOk = false;
+    F.stage = 'result';
+    F.heard = null;
+    draw();
+    TTS.say(it.target, false, () => {
+      if (F && F.seq === seq && micOn()) listen();
+    });
+  }
+
   // Doğrusunu söyle, okuma bitince bekle (en az 4,5 sn ekranda), sonra sıradakine geç.
   function sayThenNext(text, lang, seq, after) {
     let done = false;
