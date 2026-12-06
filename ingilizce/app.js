@@ -936,6 +936,24 @@
   }
 
   // Yeşil: kısa bir an gösterip sonrakine geç. Kırmızı: doğrusunu dinlet, sonra yeniden dinle (en çok 3 deneme).
+  // Doğrusunu söyle, okuma bitince bekle (en az 4,5 sn ekranda), sonra sıradakine geç.
+  function sayThenNext(text, lang, seq, after) {
+    let done = false;
+    const t0 = performance.now();
+    const go = () => {
+      if (done) return;
+      done = true;
+      // En az 4,5 sn ekranda: okuma hemen bitse de neyin yanlış olduğu görülebilsin
+      const wait = Math.max(after, 4500 - (performance.now() - t0));
+      setTimeout(() => F && F.seq === seq && next(), wait);
+    };
+    setTimeout(() => {
+      if (!F || F.seq !== seq) return;
+      TTS.say(text, false, go, lang || undefined);
+      setTimeout(go, 7000);
+    }, 400);
+  }
+
   function reveal() {
     const it = F.items[F.i];
     const seq = F.seq;
@@ -944,12 +962,14 @@
     if (hands()) tone(F.ok);
     if (F.ok) return setTimeout(() => F && F.seq === seq && next(), F.tries > 1 ? 1200 : 900);
     if (it.kind) {
-      // Anla / Tekrar et: doğrusu gösterilir (anlamı sesli), yeniden dinlenmez
-      if (it.kind === 'anla' && hands()) TTS.say(it.tr, false, null, 'tr');
-      if (it.kind === 'cevap') TTS.say(`${it.answers[0]} ${it.answers[1]}`);
-      return setTimeout(() => F && F.seq === seq && next(), 2600);
+      // Anla / Tekrar et / Cevap ver: doğrusu sesli, okuma bitince bir süre ekranda kalır; yeniden dinlenmez
+      if (it.kind === 'anla') return sayThenNext(it.tr, 'tr', seq, 2500);
+      if (it.kind === 'cevap')
+        return sayThenNext(`${it.answers[0]} ${it.answers[1]}`, null, seq, 2000);
+      return sayThenNext(it.target, null, seq, 2000);
     }
-    if (F.mode === 'place') return setTimeout(() => F && F.seq === seq && next(), 2200);
+    // Seviye testi: doğrusu sesli okunur, kırmızı/yeşil kelimeler okuma bitince 2 sn daha ekranda kalır
+    if (F.mode === 'place') return sayThenNext(it.target, null, seq, 2000);
     // Türkçeden / dönüştürerek söylerken: tam cümle yerine önce ipucu (ilk kelime, sonra yarısı)
     const ph = it.p || F.phase;
     if (ph >= 3 && micOn() && F.tries < 3 && (F.hintLv || 0) < 2)
@@ -1526,8 +1546,14 @@
         MIC.stop();
         Object.assign(F, { help: true, ok: false, stage: 'result', listening: false, msg: '' });
         draw();
-        TTS.say(it.target);
-        return setTimeout(() => F && F.seq === seq && next(false), 2200);
+        let done = false;
+        const go = () => {
+          if (done) return;
+          done = true;
+          setTimeout(() => F && F.seq === seq && next(false), 2000);
+        };
+        TTS.say(it.target, false, go);
+        return setTimeout(go, 7000);
       }
       // Geri getir: yardım sayılır (o cümle bu turda "yardımlı" kaydedilir), ceza yok.
       F.help = true;
