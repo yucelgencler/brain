@@ -420,7 +420,7 @@ test('kelime modeli: duyup tekrar etmek bilmek değildir', () => {
   assert.deepStrictEqual(old.words.hot, { seen: 4, prod: 0, days: [], miss: 0 });
 });
 
-test('temel yapılar: her yapı olumlu / olumsuz / soru ve he-she ile; ilk üçü test sırası', () => {
+test('temel yapılar: her yapı 24 cümle, her biçimde he/she; ısınma ve tekrar et havuzları', () => {
   const G = FL.GRAM;
   assert.deepStrictEqual(
     G.STRUCTS.map(x => x.g),
@@ -429,16 +429,13 @@ test('temel yapılar: her yapı olumlu / olumsuz / soru ve he-she ile; ilk üç�
   const en = FL.CATALOG.map(c => c.en.toLowerCase());
   assert.strictEqual(new Set(en).size, en.length, 'aynı cümle iki kez yok');
   for (const S of G.STRUCTS) {
-    const forms = S.lines.map(l => l[0]);
-    for (const f of ['+', '-', '?']) assert.ok(forms.filter(x => x === f).length >= 3, S.g + f);
+    assert.ok(S.lines.length >= 24, S.g + ' havuz');
+    for (const f of ['+', '-', '?']) {
+      assert.ok(S.lines.filter(l => l[0] === f).length >= 8, S.g + f);
+    }
     assert.ok(
       S.lines.some(l => l[1] === '3s'),
       S.g + ' he/she'
-    );
-    assert.deepStrictEqual(
-      S.lines.slice(0, 3).map(l => l[0]),
-      ['+', '-', '?'],
-      S.g + ' test sırası'
     );
     assert.ok(['A1', 'A2', 'B1'].includes(S.cefr));
   }
@@ -447,6 +444,11 @@ test('temel yapılar: her yapı olumlu / olumsuz / soru ve he-she ile; ilk üç�
       FL.CATALOG.some(c => c.g && c.en === w),
       w
     );
+  assert.ok(G.WARM.length >= 6, 'ısınma her seferinde farklı 3');
+  assert.ok(
+    G.IMITATE.every(o => Array.isArray(o) && o.length >= 3),
+    'her uzunlukta seçenek'
+  );
   const fut = FL.CATALOG.find(c => c.en === "I'm going to play football tomorrow.");
   const it = FL.itemFor(fut.id, 3);
   assert.ok(R.best(it.alt, it.target).score < 1 && it.alt.length === 1, 'will de kabul edilir');

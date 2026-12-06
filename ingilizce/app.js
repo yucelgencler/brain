@@ -448,10 +448,20 @@
   // Seviye testi: temel yapılar sırayla; her yapıdan 3 cümle (olumlu, olumsuz, soru), Türkçeden söyleme.
   const GRAM = FL.GRAM;
   const STRUCT = Object.fromEntries(GRAM.STRUCTS.map(x => [x.g, x]));
+  // Her seferinde farklı: her biçimden (olumlu, olumsuz, soru) havuzdan rastgele bir cümle;
+  // biri rastgele he/she ile. Isınma cümleleri hariç.
   function placeItems(st) {
     const g = st.order[st.i] && st.order[st.i].g;
-    return FL.CATALOG.filter(c => c.g === g)
-      .slice(0, CO.PB)
+    const pool = FL.CATALOG.filter(c => c.g === g && !GRAM.WARM.includes(c.en));
+    const s3 = Math.floor(rnd() * 3);
+    return ['+', '-', '?']
+      .map((f, k) => {
+        const any = pool.filter(c => c.f === f);
+        const he = any.filter(c => c.who === '3s');
+        const from = k === s3 && he.length ? he : any;
+        return from[Math.floor(rnd() * from.length)];
+      })
+      .filter(Boolean)
       .map(c => Object.assign(FL.itemFor(c.id, 3), { g, f: c.f, who: c.who }));
   }
   // Anla: aynı cümleyi duyup Türkçe anlamını söylemek. Tekrar et: duyup aynen söylemek (yazı görünmez).
@@ -460,7 +470,7 @@
     return x && Object.assign(x, { kind: 'anla', p: 1, g: it.g, f: it.f, who: it.who });
   }
   function imitateItems() {
-    return GRAM.IMITATE.map((en, i) => ({
+    return imitateList().map((en, i) => ({
       k: -1,
       p: 1,
       t: 'ei',
@@ -474,11 +484,17 @@
       n: en.replace(/[.,?!]/g, '').split(/\s+/).length
     }));
   }
+  function imitateList() {
+    // Her uzunluktan rastgele bir cümle
+    return GRAM.IMITATE.map(opts => opts[Math.floor(rnd() * opts.length)]);
+  }
   function beginPlace() {
     const pst = CO.placeStart(GRAM.STRUCTS.map(x => ({ g: x.g, cefr: x.cefr })));
     // Önce çok basit cümlelerle ısınma ("I play football."): duy ve tekrar et. Kişisel tepki süresi
     // ölçülür, seviyeye sayılmaz.
-    const warm = GRAM.WARM.map(en => FL.CATALOG.find(c => c.en === en))
+    const warm = R.shuffle(GRAM.WARM, rnd)
+      .slice(0, 3)
+      .map(en => FL.CATALOG.find(c => c.en === en))
       .filter(Boolean)
       .map(c => Object.assign(FL.itemFor(c.id, 1), { warm: true }));
     F = newRound(PLACE_T, 1, warm.concat(placeItems(pst)), 0, [], 'place');

@@ -24,9 +24,9 @@ Her cümle için kayıt: kaç kez soruldu, ilk denemede doğru, takılma, son ce
 
 Yaklaşık 8–10 dakika, üç bölüm:
 
-1. **Isınma:** "I play football." gibi 3 basit cümleyi duyup tekrar etme (kişisel tepki süresi tabanı).
-2. **Yapılar:** temel yapılar (kaliplar.js) CEFR sırasıyla: am/is/are, geniş zaman, şimdiki zaman, can, was/were (A1) → geçmiş, gelecek, have to, should (A2) → present perfect, if/will (B1). Her yapıdan 3 cümle Türkçeden söylenir: olumlu, olumsuz, soru (en az biri he/she ile). Yapıyı **doğruluk** belirler (3'te 2). Söylenemeyen cümle hemen **"Dinle, Türkçesini söyle"** olarak sorulur: İngilizcesini duyup anlamını Türkçe söylemek (tr-TR tanıma; kelime kökleri + olumlu / olumsuz uyumu). Böylece "anlıyor ama söyleyemiyor" ile "anlamıyor" ayrılır. Art arda 3 yapıda en fazla 1 doğruysa bölüm durur.
-3. **Tekrar et:** 3'ten 13 kelimeye uzayan 8 cümle yalnız duyulur, aynen tekrar edilir (yazı görünmez); art arda 2 takılmada durur. Ölçü: doğru tekrar edilen en uzun cümle (elicited imitation; Erlam 2006).
+1. **Isınma:** "I play football." gibi basit cümlelerden rastgele 3'ünü duyup tekrar etme (kişisel tepki süresi tabanı).
+2. **Yapılar:** temel yapılar (kaliplar.js) CEFR sırasıyla: am/is/are, geniş zaman, şimdiki zaman, can, was/were (A1) → geçmiş, gelecek, have to, should (A2) → present perfect, if/will (B1). Her yapıdan 3 cümle Türkçeden söylenir: olumlu, olumsuz, soru; her biri yapının 24 cümlelik havuzundan **rastgele** seçilir (biri rastgele he/she ile), test her seferinde farklıdır. Yapıyı **doğruluk** belirler (3'te 2). Söylenemeyen cümle hemen **"Dinle, Türkçesini söyle"** olarak sorulur: İngilizcesini duyup anlamını Türkçe söylemek (tr-TR tanıma; kelime kökleri + olumlu / olumsuz uyumu). Böylece "anlıyor ama söyleyemiyor" ile "anlamıyor" ayrılır. Art arda 3 yapıda en fazla 1 doğruysa bölüm durur.
+3. **Tekrar et:** 3'ten 13 kelimeye uzayan 8 cümle (her uzunlukta 3 seçenekten rastgele biri) yalnız duyulur, aynen tekrar edilir (yazı görünmez); art arda 2 takılmada durur. Ölçü: doğru tekrar edilen en uzun cümle (elicited imitation; Erlam 2006).
 
 Sonuç: yapı yapı ve biçim biçim profil, yapı başına "duyunca anladı", en uzun tekrar, tahmini CEFR (bir bantın yapılarının %75'i biliniyorsa o bant; sonraki banttan biliniyorsa "+"; A1'in bir kısmı "A1'e yakın"), antrenmanın başlayacağı seviye. Testte takılınan cümleler ilk antrenmanda öne gelir.
 
