@@ -16,3 +16,4 @@ xcuserdata/
 local.xcconfig
 signing.env
 .env*
+veri/

@@ -472,4 +472,22 @@ test('hız ölçümü kapalıyken (speed: false) yavaş cevap cezalandırılmaz 
   assert.strictEqual(a.theta, b.theta, 'puan süreye bakmaz');
 });
 
+test('ilerleme: yeni cümle aynı gün Isın → Hatırla → Çıkar, ertesi gün Otomatik; her basamak çubuğa sayılır', () => {
+  const m = C.blank();
+  const cat = FL.CATALOG;
+  const c = cat.find(x => x.lvl === 1);
+  const r = { ok: true, mic: true, speed: false, lat: 3000, lvl: 1, text: c.en };
+  const before = C.levelStatus(m, cat, 1).pct;
+  C.update(m, c.id, 1, r, 10);
+  C.update(m, c.id, 2, r, 10);
+  C.update(m, c.id, 3, r, 10);
+  assert.strictEqual(m.items[c.id].st, 3, 'ilk gün: Çıkarabiliyor');
+  assert.strictEqual(m.items[c.id].due, 11, 'ertesi gün yeniden');
+  const mid = C.levelStatus(m, cat, 1);
+  assert.ok(mid.pct > before && mid.learning === 1 && mid.auto === 0, 'çubuk ilerledi');
+  C.update(m, c.id, 3, r, 11);
+  assert.strictEqual(m.items[c.id].st, 4, 'ertesi gün yeniden çıkarınca Otomatik');
+  assert.strictEqual(C.levelStatus(m, cat, 1).auto, 1);
+});
+
 console.log(`\n${passed} test geçti.`);

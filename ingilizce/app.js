@@ -55,6 +55,24 @@
       streak: r.streak || { last: -1, n: 0 }
     };
   }
+  // ---------------- olay kaydı (ayrıntılı geçmiş; dışa aktarılıp incelenebilir)
+  const LOG_KEY = 'konusma-kocu-log-v1';
+  let LOG = [];
+  try {
+    LOG = JSON.parse(localStorage.getItem(LOG_KEY)) || [];
+  } catch (e) {
+    LOG = [];
+  }
+  function logEvent(e) {
+    LOG.push(Object.assign({ ts: Date.now() }, e));
+    if (LOG.length > 6000) LOG = LOG.slice(-6000);
+    try {
+      localStorage.setItem(LOG_KEY, JSON.stringify(LOG));
+    } catch (er) {
+      /* yer kalmadı: eskiler kırpılır */
+      LOG = LOG.slice(-2000);
+    }
+  }
   function load() {
     try {
       const r = JSON.parse(localStorage.getItem(KEY));
@@ -83,6 +101,7 @@
   // ses gelmezse bir kez daha dinler; tur bitince sonucu söyler ve yeni tura geçer; ekran kararmaz.
   const hands = () => !!S.settings.hands && micOn();
   let AC = null;
+  // tone(true) doğru, tone(false) yanlış, tone('go') "şimdi konuş" (dinleme gerçekten başladı).
   function tone(ok) {
     try {
       AC = AC || new (window.AudioContext || window.webkitAudioContext)();
@@ -90,6 +109,16 @@
         g = AC.createGain(),
         t = AC.currentTime;
       o.type = 'sine';
+      if (ok === 'go') {
+        o.frequency.setValueAtTime(990, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.18, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+        o.connect(g).connect(AC.destination);
+        o.start(t);
+        o.stop(t + 0.15);
+        return;
+      }
       o.frequency.setValueAtTime(ok ? 880 : 220, t);
       if (ok) o.frequency.setValueAtTime(1320, t + 0.09);
       g.gain.setValueAtTime(0.0001, t);
@@ -194,7 +223,7 @@
   const NATIVE_MIC = {
     ok: true,
     busy: false,
-    listen(done, onStart, expect) {
+    listen(done, onStart, expect, onReady) {
       if (this.busy) return;
       this.busy = true;
       let fired = false,
@@ -240,9 +269,10 @@
           if (fired) return;
           handles.push(await NSR.addListener('partialResults', onPartial));
           capT = setTimeout(() => finish(last ? null : 'no-speech', last), 8000);
-          NSR.start({ language: 'en-US', maxResults: 5, partialResults: true, popup: false }).catch(
-            () => finish(last ? null : 'error', last)
-          );
+          // start() mikrofon motoru gerçekten çalışınca döner: "şimdi konuş" işareti ancak o zaman.
+          NSR.start({ language: 'en-US', maxResults: 5, partialResults: true, popup: false })
+            .then(() => !fired && onReady && onReady())
+            .catch(() => finish(last ? null : 'error', last));
         } catch (e) {
           finish('error');
         }
@@ -256,7 +286,7 @@
     ok: !!SRC,
     busy: false,
     r: null,
-    listen(done, onStart) {
+    listen(done, onStart, _expect, onReady) {
       if (!SRC || this.busy) return;
       let fired = false;
       const once = (err, alts) => {
@@ -277,6 +307,7 @@
         );
       r.onerror = e => once(e.error || 'error');
       if (onStart) r.onspeechstart = () => onStart(performance.now());
+      if (onReady) r.onaudiostart = r.onstart = () => onReady();
       r.onend = () => {
         this.busy = false;
         once('no-speech');
@@ -382,6 +413,12 @@
     S.flu.resume = null;
     save();
     F = newRound(COACH_T, items[0].p, items, 0, [], 'coach');
+    logEvent({
+      k: 'tur',
+      mode: plan ? 'odak' : 'coach',
+      n: items.length,
+      ids: items.map(x => x.base)
+    });
     go();
   }
   // Seviye testi: temel yapılar sırayla; her yapıdan 3 cümle (olumlu, olumsuz, soru), Türkçeden söyleme.
@@ -439,7 +476,7 @@
           <p class="muted">${[hard && `<b>${hard}</b> zorlandığın`, rev && `<b>${rev}</b> tekrar`, fresh && `<b>${fresh}</b> yeni`].filter(Boolean).join(' · ') || 'Bugünlük plan boş'}${doneToday ? ` · bugün ${doneToday} antrenman yaptın` : ''}</p>
           <div class="seg len" role="group" aria-label="Süre">${[5, 10, 15].map(d => `<button class="${(S.settings.len || 10) === d ? 'on' : ''}" data-len="${d}">${d} dk</button>`).join('')}</div>
           <button class="btn big ${head ? '' : 'primary glow'}" data-go="coach">Başla</button>
-          <a class="lvl-line" href="#durum"><span>Seviye ${m.level}: ${esc(LEVEL_NAME[m.level])}</span><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">${lv.auto}/${lv.total} otomatik · %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'tamam'}</span></a>
+          <a class="lvl-line" href="#durum"><span>Seviye ${m.level}: ${esc(LEVEL_NAME[m.level])}</span><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">%${Math.round(lv.pct * 100)} · ${lv.auto} otomatik, ${lv.learning} öğreniliyor / ${lv.total} cümle${m.level < CO.LEVELS ? ` · %80 olunca ${m.level + 1}. seviye` : ''}</span></a>
         </section>`;
     }
     $app.innerHTML = `
@@ -545,7 +582,7 @@
       <section class="card">
         <p class="coach-h">Seviye ${m.level} <span class="muted small">· ${esc(LEVEL_NAME[m.level])}</span></p>
         <p class="muted small">${GP.cefr ? `Tahmini İngilizce seviyen <b>${cefrText(GP.cefr)}</b> (yapılara göre) · ` : ''}koç puanı <b>${ins.level.toFixed(1).replace('.', ',')}</b> · güven: ${ins.conf} (${m.tn} cevap). Her cevapla güncellenir.</p>
-        <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">${lv.auto}/${lv.total} cümle otomatik · %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye'}</span></p>
+        <p class="lvl-line"><span class="bar"><i style="width:${Math.round(lv.pct * 100)}%"></i></span><span class="muted small">Seviye ilerlemesi %${Math.round(lv.pct * 100)}: ${lv.auto} cümle otomatik, ${lv.learning} cümle öğreniliyor (toplam ${lv.total}). Her basamak ilerlemeye sayılır; %80 olunca ${m.level < CO.LEVELS ? `${m.level + 1}. seviye` : 'son seviye tamam'}.</span></p>
         <p>Toplam <b>${ins.auto}</b> cümle otomatik ya da esnek. Türkçesinden söyleyebildiğin kelime: <b>${ins.known.length}</b>${ins.said.length ? ` (+${ins.said.length} yeni)` : ''}.</p>
       </section>
       <h2>Yapılar</h2>
@@ -654,6 +691,9 @@
       firstOk: null,
       firstMiss: [],
       firstHeard: null,
+      lastHeard: null,
+      lastScore: null,
+      fixed: false,
       cutOnce: false,
       listening: false,
       quiet: 0,
@@ -704,6 +744,7 @@
   function listen() {
     const seq = F.seq;
     F.listening = true;
+    F.ready = false;
     F.msg = '';
     const itL = F.items[F.i];
     const expect = [itL.target]
@@ -750,12 +791,20 @@
         // deneme sayılmadan yeniden dinlenir.
         const hw = F.heard.words;
         const k = hw.findIndex(w => !w.ok);
-        if (!F.ok && !F.cutOnce && k >= 1 && hw.slice(k).every(w => !w.ok)) {
+        const k0 = hw.findIndex(w => w.ok);
+        const tailCut = k >= 1 && hw.slice(k).every(w => !w.ok);
+        // Başı kesik: ilk 1–2 kelime yok, gerisi doğru (konuşmaya dinleme açılmadan başlanmış).
+        const headCut = k0 >= 1 && k0 <= 2 && hw.slice(k0).every(w => w.ok);
+        if (!F.ok && !F.cutOnce && (tailCut || headCut)) {
           F.cutOnce = true;
-          F.msg = 'Cümlenin sonunu duyamadım; tamamını söyle.';
+          F.msg = headCut
+            ? 'Başını duyamadım; bip sesinden sonra baştan söyle.'
+            : 'Cümlenin sonunu duyamadım; tamamını söyle.';
           draw();
           return setTimeout(() => F && F.seq === seq && listen(), 700);
         }
+        F.lastHeard = (alts && alts[0]) || '';
+        F.lastScore = Math.round(F.heard.score * 100) / 100;
         F.tries++;
         if (F.firstOk == null) {
           F.firstOk = F.ok;
@@ -768,7 +817,13 @@
       ts => {
         if (F && F.seq === seq && F.lat == null) F.lat = ts - F.t0;
       },
-      expect
+      expect,
+      () => {
+        if (!F || F.seq !== seq || !F.listening || F.ready) return;
+        F.ready = true;
+        tone('go'); // bipten sonra konuş: telefon artık dinliyor, cümlenin başı kaçmaz
+        draw();
+      }
     );
     draw();
   }
@@ -802,6 +857,27 @@
     const good = ok && !F.help;
     F.res.push({ ok: good, lat: F.help ? null : F.lat });
     const r = record(it, good);
+    logEvent({
+      k: 'cevap',
+      mode: F.mode,
+      id: it.base,
+      p: it.p || F.phase,
+      target: it.target,
+      retry: it.retry ? it.rep || 1 : 0,
+      ladder: !!it.ladder,
+      warm: !!it.warm,
+      good,
+      first: F.firstOk,
+      tries: F.tries,
+      heard: F.lastHeard,
+      firstHeard: F.firstHeard,
+      score: F.lastScore,
+      lat: F.lat == null ? null : Math.round(F.lat),
+      help: !!F.help,
+      fix: !!F.fixed,
+      cut: !!F.cutOnce,
+      st: r ? [r.before, r.after] : null
+    });
     if (F.mode !== 'place') reinforce(it, good, r);
     MIC.stop();
     F.i++;
@@ -875,11 +951,21 @@
         Object.assign(x, { retry: true, rep: rep + 1 })
       );
     if (!good) return put(2, Object.assign({}, it));
-    if (it.retry && rep === 1 && !it.fresh) return put(5, Object.assign({}, it));
-    if (!it.retry && r && r.before === 0 && (it.p || F.phase) === 1) {
-      const x = FL.itemFor(it.base, 2, F.i);
-      if (x) put(4, Object.assign(x, { fresh: true }));
-    }
+    if (it.retry && rep === 1) return put(5, Object.assign({}, it));
+    // Ardışık yeniden öğrenme: yeni cümle doğru tekrar edilince birkaç cümle sonra bakmadan (2. aşama),
+    // o da doğruysa Türkçesinden (3. aşama) gelir; bunlar kaydedilir, cümle aynı turda basamak atlar.
+    const ph = it.p || F.phase;
+    const ladder = (gap, phase) => {
+      const x = FL.itemFor(it.base, phase, F.i);
+      if (x)
+        F.items.splice(
+          Math.min(F.i + 1 + gap, F.items.length),
+          0,
+          Object.assign(x, { ladder: true })
+        );
+    };
+    if (!it.retry && r && r.before === 0 && ph === 1) ladder(3, 2);
+    else if (it.ladder && r && ph === 2 && r.after === 2) ladder(3, 3);
   }
 
   function finish() {
@@ -888,6 +974,13 @@
 
   // ---- koç antrenmanı sonu: ne kazandın, nerede takıldın, yarın ne gelecek
   function finishCoach() {
+    logEvent({
+      k: 'tur-sonu',
+      n: F.log.length,
+      ok: F.log.filter(x => x.good).length,
+      level: S.coach.level,
+      theta: Math.round(S.coach.theta * 100) / 100
+    });
     const n = F.log.length,
       ok = F.log.filter(x => x.good).length,
       lat = FL.median(F.res.filter(r => r.ok).map(r => r.lat));
@@ -941,6 +1034,13 @@
     S.flu.resume = null;
     save();
     S.coach.cefr = F.pst.cefr;
+    logEvent({
+      k: 'seviye-testi',
+      result: F.pst.result,
+      cefr: F.pst.cefr,
+      base: S.coach.base,
+      blocks: F.pst.blocks
+    });
     // Testte takıldığın cümleler henüz bilmediklerin: ertesi günü beklemeden ilk antrenmanda öne gelsin.
     for (const x of F.log) if (!x.good && S.coach.items[x.id]) S.coach.items[x.id].due = today();
     save();
@@ -1067,7 +1167,9 @@
     }
     let status = '';
     if (F.listening)
-      status = `<span class="listen-now">🎙 ${res ? 'Tekrar söyle…' : 'Dinliyorum…'}</span>`;
+      status = F.ready
+        ? `<span class="listen-now">🎙 ${res ? 'Tekrar söyle…' : 'Dinliyorum…'}</span>`
+        : '<span class="muted">⏳ Bip sesinden sonra konuş…</span>';
     else if (F.msg) status = `<span class="msg">${esc(F.msg)}</span>`;
     else if (res && F.heard && !F.ok)
       status =
@@ -1148,6 +1250,7 @@
       F.firstMiss = [];
       F.firstHeard = null;
       F.help = false;
+      F.fixed = true;
       F.msg = 'Doğru sayıldı.';
       draw();
       const seq = F.seq;
@@ -1223,6 +1326,10 @@
         <button class="btn" id="sTry">▶ Dene</button>
       </section>
       <section class="card form">
+        <button class="btn" id="sExport">📤 Verileri dışa aktar</button>
+        <p class="muted small">Koçun kaydı ve her cevabın ayrıntısı (ne istendi, ne duyuldu, sonuç) tek bir dosyada. İncelemek için koça gönderebilirsin; kişisel bilgi ve ses kaydı içermez.</p>
+      </section>
+      <section class="card form">
         <button class="btn bad ghost" id="sReset">🗑 Her şeyi sıfırla</button>
         <div class="reset-box" id="sResetBox" hidden>
           <p><b>Her şey silinsin mi?</b></p>
@@ -1263,6 +1370,7 @@
       save();
     };
     g('sTry').onclick = () => TTS.say('Could I have a cup of tea, please?');
+    g('sExport').onclick = () => exportData();
     // Sıfırlama: önce ne silineceği gösterilir, onaylanınca silinir (ayarlar kalır).
     g('sReset').onclick = () => {
       g('sReset').hidden = true;
@@ -1277,9 +1385,50 @@
       F = null;
       S = blank({ settings: S.settings });
       save();
+      logEvent({ k: 'sifirlama' });
       toast('Her şey sıfırlandı. Seviye testiyle yeniden başlayabilirsin.');
       location.hash = '';
     };
+  }
+
+  // Dışa aktarma: telefonda paylaşım menüsü (AirDrop, Dosyalar…), tarayıcıda dosya indirme.
+  async function exportData() {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+    const name = `konusma-kocu-${stamp}.json`;
+    const data = JSON.stringify({
+      app: 'konusma-kocu',
+      exportedAt: d.toISOString(),
+      native: NATIVE,
+      settings: S.settings,
+      coach: S.coach,
+      log: LOG
+    });
+    try {
+      const P = NATIVE && CAP.Plugins;
+      if (P && P.Filesystem && P.Share) {
+        const w = await P.Filesystem.writeFile({
+          path: name,
+          data,
+          directory: 'CACHE',
+          encoding: 'utf8'
+        });
+        await P.Share.share({ title: name, url: w.uri, dialogTitle: 'Verileri gönder' });
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 1000);
+    } catch (e) {
+      if (!/cancel/i.test(String(e && e.message)))
+        toast('Dışa aktarılamadı: ' + ((e && e.message) || e));
+    }
   }
 
   // ---------------- ortak tıklama

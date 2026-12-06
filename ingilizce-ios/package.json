@@ -11,7 +11,9 @@
     "@capacitor-community/speech-recognition": "file:plugins/speech-recognition",
     "@capacitor-community/text-to-speech": "8.0.2",
     "@capacitor/core": "8.6.3",
-    "@capacitor/ios": "8.6.3"
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/share": "8.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"

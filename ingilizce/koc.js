@@ -12,7 +12,10 @@
 
   const STEPS = ['Yeni', 'Tanıdık', 'Hatırlıyor', 'Çıkarabiliyor', 'Otomatik', 'Esnek'];
   const ASK = [1, 2, 3, 3, 4, 3]; // basamak → sorulacak aşama
-  const GAP = [0, 1, 1, 3, 7, 14]; // basamak → kaç gün sonra tekrar (Esnek'te ikinci başarı 30)
+  // basamak → kaç gün sonra tekrar (Esnek'te ikinci başarı 30). Ardışık yeniden öğrenme
+  // (Rawson & Dunlosky): yeni cümle aynı turda Isın → Hatırla → Çıkar ile bir kez "öğrenilir",
+  // ertesi gün yeniden çıkarılınca Otomatik olur; sonra aralıklar açılır.
+  const GAP = [0, 1, 1, 1, 7, 14];
   const LEVELS = 4;
 
   function blank() {
@@ -475,10 +478,15 @@
   }
 
   // Bir seviyenin durumu: kaç cümle, kaçı Otomatik ya da Esnek.
+  // Bir seviyenin ilerlemesi: her cümle basamağı kadar katkı yapar (Yeni 0 … Otomatik ve üstü 1);
+  // her basamak atlama çubukta görünür. learning: başlanmış ama henüz otomatik olmayanlar.
   function levelStatus(m, catalog, lvl) {
     const ids = catalog.filter(c => c.lvl === lvl).map(c => c.id);
-    const auto = ids.filter(id => m.items[id] && m.items[id].st >= 4).length;
-    return { total: ids.length, auto, pct: ids.length ? auto / ids.length : 0 };
+    const st = id => (m.items[id] ? m.items[id].st : 0);
+    const auto = ids.filter(id => st(id) >= 4).length;
+    const learning = ids.filter(id => st(id) > 0 && st(id) < 4).length;
+    const sum = ids.reduce((a, id) => a + Math.min(st(id), 4) / 4, 0);
+    return { total: ids.length, auto, learning, pct: ids.length ? sum / ids.length : 0 };
   }
   // Bir üst seviye: seviyenin %80'i otomatik ya da yetenek puanı bir üst seviyeye ulaştı (yeterli veriyle).
   // Bir alt seviye: puan belirgin biçimde düştü. Dönen: +1, -1 ya da 0.
