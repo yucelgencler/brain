@@ -723,6 +723,8 @@
       lastScore: null,
       fixed: false,
       cutOnce: false,
+      hint: null,
+      hintLv: 0,
       listening: false,
       quiet: 0,
       seq: (F.seq || 0) + 1
@@ -888,6 +890,10 @@
       return setTimeout(() => F && F.seq === seq && next(), 2600);
     }
     if (F.mode === 'place') return setTimeout(() => F && F.seq === seq && next(), 2200);
+    // Türkçeden / dönüştürerek söylerken: tam cümle yerine önce ipucu (ilk kelime, sonra yarısı)
+    const ph = it.p || F.phase;
+    if (ph >= 3 && micOn() && F.tries < 3 && (F.hintLv || 0) < 2)
+      return setTimeout(() => F && F.seq === seq && giveHint(seq), hands() ? 350 : 500);
     setTimeout(
       () =>
         F &&
@@ -979,7 +985,9 @@
         mic: micOn(),
         speed: speedOn(),
         text: it.target,
-        lvl: it.lvl
+        lvl: it.lvl,
+        // İpucuyla doğru söyledi ya da cümleyi bugün öğrenirken (merdiven) takıldı: takılma sayılmaz
+        learning: !good && (!!it.ladder || (!!F.help && F.ok === true))
       },
       today()
     );
@@ -1222,6 +1230,68 @@
       : '—';
   }
 
+  // Kademeli ipucu (Türkçeden söylerken takılınca; azalan ipucu, Finley vd. 2011): hatırlama çabası korunur.
+  // Doğru söylediğin kelimeler yerinde kalır, takıldığın yer açılır, gerisi boşluk ("She's ___ dinner").
+  // Cevap yoksa ipucu cümleden cümleye başından, ortasından ya da sonundan gelir.
+  // 1. ipucu: bir kelime · 2. ipucu: eksiklerin yarısı · 3. tam cümle.
+  function hintFor(target, lv, heard, seed) {
+    const w = R.words(target);
+    if (lv >= 3 || w.length <= 2) return { text: target, say: target };
+    const okw =
+      heard && heard.words && heard.words.length === w.length && heard.score > 0
+        ? heard.words.map(x => x.ok)
+        : null;
+    const show = new Set();
+    if (okw) okw.forEach((v, i) => v && show.add(i));
+    const miss = w.map((_, i) => i).filter(i => !show.has(i));
+    let order = miss;
+    if (!show.size) {
+      const mid = (w.length - 1) / 2;
+      const where = ['baş', 'orta', 'son'][seed % 3];
+      order =
+        where === 'baş'
+          ? miss
+          : where === 'son'
+            ? miss.slice().reverse()
+            : miss.slice().sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+    }
+    const k = lv === 1 ? 1 : Math.max(2, Math.ceil(miss.length / 2));
+    const add = order.slice(0, k);
+    // Açılacak kelime cümleyi tamamlayacaksa (tek eksik), 1. ipucunda yalnız baş harfleri: "co___"
+    if (show.size + add.length >= w.length) {
+      if (lv > 1 || !add.length) return { text: target, say: target };
+      const i = add[0];
+      const head = w[i].slice(0, Math.max(1, Math.ceil(w[i].length / 3)));
+      return {
+        text: w.map((x, j) => (j === i ? head + '___' : show.has(j) ? x : '___')).join(' '),
+        say: ''
+      };
+    }
+    add.forEach(i => show.add(i));
+    return {
+      text: w.map((x, i) => (show.has(i) ? x : '___')).join(' '),
+      say: add
+        .sort((a, b) => a - b)
+        .map(i => w[i])
+        .join(' ')
+    };
+  }
+  function giveHint(seq) {
+    const it = F.items[F.i];
+    F.hintLv = (F.hintLv || 0) + 1;
+    const h = hintFor(it.target, F.hintLv, F.heard, (it.base || '').length + F.i);
+    F.hint = h.text;
+    F.help = true;
+    draw();
+    const go = () => {
+      if (!F || F.seq !== seq || !micOn()) return;
+      if (MIC.busy) return setTimeout(go, 300);
+      listen();
+    };
+    if (h.say) TTS.say(h.say, false, go);
+    else go();
+  }
+
   // Seviye testi başlığı: ısınma · yapı · anlama · tekrar et
   function placeLabel() {
     const it = F.items[F.i] || {};
@@ -1260,6 +1330,7 @@
       main = F.heard ? heardWords : esc(it.target);
       mainCls = F.ok ? 'ok' : F.heard ? 'checked' : '';
       if (F.phase <= 2) sub = esc(it.tr);
+      else if (F.hint) sub = `İpucu: <b>${esc(F.hint)}</b>`;
     } else if (F.phase === 1) {
       main = esc(it.show);
       sub = F.stage === 'show' ? '' : esc(it.tr); // anlam, cümle okunduktan sonra küçük ve soluk
@@ -1269,11 +1340,11 @@
       sub = F.stage === 'show' ? '' : 'Şimdi bakmadan söyle';
     } else if (F.phase === 3) {
       main = esc(it.tr);
-      sub = 'İngilizce söyle';
+      sub = F.hint ? `İpucu: <b>${esc(F.hint)}</b>` : 'İngilizce söyle';
     } else {
       cue = `<span class="tag big-tag">${esc(it.cmd)}</span>`;
       main = esc(it.show);
-      sub = 'Değiştirip söyle';
+      sub = F.hint ? `İpucu: <b>${esc(F.hint)}</b>` : 'Değiştirip söyle';
     }
     let status = '';
     if (F.listening)
@@ -1399,6 +1470,11 @@
           if (F && F.seq === seq)
             setTimeout(() => F && F.seq === seq && cue(), F.phase === 2 ? 800 : 0);
         });
+      } else if ((F.hintLv || 0) < 2) {
+        F.seq++; // süren dinlemenin geç gelen sonucu yok sayılsın
+        F.listening = false;
+        MIC.stop();
+        giveHint(F.seq);
       } else {
         F.stage = 'result';
         F.ok = false;

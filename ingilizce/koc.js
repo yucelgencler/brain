@@ -114,7 +114,8 @@
 
   // Bir cevabı modele işle. r.text: hedef cümle, r.lvl: cümlenin seviyesi.
   // r: { ok (ilk denemede doğru), help (geri getir / atladı), lat (ms), missed: [kelime], mic (mikrofonla mı),
-  //      speed (hız değerlendirilsin mi; verilmezse mic), text (hedef cümle), lvl (cümlenin seviyesi) }
+  //      speed (hız değerlendirilsin mi; verilmezse mic), text (hedef cümle), lvl (cümlenin seviyesi),
+  //      learning (öğrenme anı: ipucuyla doğru / aynı gün öğrenirken takılma — takılma sayılmaz) }
   const speedOf = r => (r.speed != null ? !!r.speed : !!r.mic);
   function update(m, id, p, r, today) {
     const it =
@@ -144,7 +145,7 @@
         k.prod++;
         if (!k.days.includes(today)) k.days = k.days.concat(today).slice(-3);
       } else if (good) k.seen++;
-      else if (missedSet.has(w)) k.miss++;
+      else if (missedSet.has(w) && !r.learning) k.miss++;
     }
     it.n++;
     m.ph[p].n++;
@@ -179,6 +180,10 @@
       else if (p === 4) st = it.st >= 4 ? 5 : Math.max(st, 4);
       it.st = st;
       it.due = today + (st === 5 && before === 5 ? 30 : GAP[st]);
+    } else if (r.learning) {
+      // Öğrenme anı (ipucuyla doğru ya da aynı gün öğrenirken takılma): "takıldı" sayılmaz,
+      // basamak düşmez; ertesi gün yeniden gelir.
+      it.due = today + 1;
     } else {
       it.miss++;
       it.st = Math.max(0, it.st - 1);

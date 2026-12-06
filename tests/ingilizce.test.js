@@ -529,4 +529,21 @@ test("eşleşme: kısaltmalar — he's / she's (is ya da has), 'd (would / had),
   assert.ok(R.match('she was a teacher', 'She is a teacher.').score < 1);
 });
 
+test('öğrenme anı: ipucuyla doğru ya da aynı gün takılma "takıldı" sayılmaz, basamak düşmez', () => {
+  const m = C.blank();
+  C.update(m, 'a', 2, { ok: true, lvl: 1, text: 'I play football.' }, 1);
+  const st = m.items.a.st;
+  C.update(
+    m,
+    'a',
+    3,
+    { ok: false, learning: true, mic: true, lvl: 1, text: 'I play football.', missed: ['play'] },
+    1
+  );
+  assert.deepStrictEqual([m.items.a.miss, m.items.a.st, m.items.a.due], [0, st, 2]);
+  assert.ok(!m.errs.play && !(m.words.play && m.words.play.miss), 'zayıf kelime sayılmaz');
+  C.update(m, 'a', 3, { ok: false, mic: true, lvl: 1, text: 'I play football.' }, 2);
+  assert.strictEqual(m.items.a.miss, 1, 'gerçek takılma sayılır');
+});
+
 console.log(`\n${passed} test geçti.`);

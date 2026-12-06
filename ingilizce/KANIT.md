@@ -178,3 +178,5 @@ Koçun "ne biliyor, neyde zorlanıyor" kararlarının dayandığı yerleşik yö
 | Takılınca aynı turda yeniden, aralık açılarak | Genişleyen aralıklı geri çağırma (Landauer & Bjork, 1978); test etkisi (Roediger & Karpicke, 2006). |
 
 Bilinen sınırlar: telefonun konuşma tanıması bazen yanlış duyar (koç tek cevaba değil birikime bakar); Türkçeden İngilizceye her cümlenin tek doğrusu yoktur (kabul edilen diğer söyleyişler ve ileride yapay zekâ ile anlamca değerlendirme); CEFR tahmini resmî bir sınav değildir.
+
+Ek (kademeli ipucu): tam cevabı hemen vermek yerine azalan ipuçlarıyla hatırlamayı desteklemek, geri çağırma çabasını korur ve kalıcılığı artırır (Finley, Benjamin, Hays, Bjork & Kornell, 2011, "Benefits of accumulating versus diminishing cues in recall"). Koçta: takılınan kelimeyi açan ipucu → yarısı → tam cümle.
