@@ -28,7 +28,7 @@
       errs: {},
       p3: [], // doğru 3. aşama cevap süreleri (mikrofonla) → kişisel hız eşiği
       sessions: [],
-      theta: 0.5, // yetenek puanı (Elo); seviye tahmini ≈ θ + 0,5
+      theta: 1.5, // yetenek puanı (Elo); seviye tahmini ≈ θ + 0,5 — ilk kullanımda orta seviyeden başlar
       tn: 0, // yetenek puanını besleyen cevap sayısı (güven)
       base: null, // kişisel tepki süresi tabanı (ms), seviye testinin ısınmasından
       words: {} // kelime → { seen, prod, days, miss } (bkz. kelime modeli)
@@ -40,7 +40,7 @@
     for (const k of Object.keys(b)) if (m[k] == null) m[k] = b[k];
     for (const p of [1, 2, 3, 4]) if (!m.ph[p]) m.ph[p] = { n: 0, ok: 0 };
     // Ölçme eklenmeden önce seviye testi yapılmışsa yetenek puanı o seviyeden başlar.
-    if (m.placed && !m.tn && m.theta === 0.5) m.theta = m.level - 0.5;
+    if (m.placed && !m.tn && (m.theta === 0.5 || m.theta === 1.5)) m.theta = m.level - 0.5;
     // Eski kelime kaydı ({ok, miss}) hangi aşamadan geldiğini bilmez: temkinli olarak "karşılaştı" sayılır.
     for (const w of Object.keys(m.words)) {
       const k = m.words[w];
@@ -69,9 +69,9 @@
   // ---- Elo: yetenek (θ) ve cümle zorluğu (d) birlikte; aşamanın kendi zorluğu eklenir.
   const OFF = { 1: -1.5, 2: -0.8, 3: 0, 4: 0.5 };
   const d0 = lvl => (lvl || 1) - 0.5;
-  function prob(m, id, lvl, p) {
+  function prob(m, id, lvl, p, dInit) {
     const it = m.items[id];
-    const d = it && it.d != null ? it.d : d0(lvl);
+    const d = it && it.d != null ? it.d : dInit != null ? dInit : d0(lvl);
     return 1 / (1 + Math.exp(-(m.theta - d - OFF[p || 3])));
   }
   function levelEst(m) {
@@ -125,12 +125,12 @@
     const good = !!r.ok && !r.help;
     // Elo: beklenen başarıya göre yetenek ve cümle zorluğu güncellenir
     // (doğru ve hızlı = 1, doğru ama yavaş = 0,7, yanlış = 0).
-    const pr = prob(m, id, r.lvl, p);
+    const pr = prob(m, id, r.lvl, p, r.d);
     const slow = good && p === 3 && speedOf(r) && r.lat != null && r.lat > fastMs(m);
     const score = good ? (slow ? 0.7 : 1) : 0;
     const ku = Math.max(0.08, 0.5 / (1 + m.tn / 15)),
       ki = Math.max(0.05, 0.4 / (1 + (it.dn || 0) / 5));
-    if (it.d == null) it.d = d0(r.lvl);
+    if (it.d == null) it.d = r.d != null ? r.d : d0(r.lvl);
     m.theta += ku * (score - pr);
     it.d -= ki * (score - pr);
     it.dn = (it.dn || 0) + 1;
@@ -244,7 +244,7 @@
       catalog
         .filter(c => c.lvl === lvl && !m.items[c.id])
         .map(c => {
-          const pr = prob(m, c.id, c.lvl, 3);
+          const pr = prob(m, c.id, c.lvl, 3, c.d);
           let cost = Math.abs(pr - 0.6) + rnd() * 0.15;
           if (wordData && c.en) {
             cost += 0.25 * Math.max(0, newWords(m, c.en) - 1);
@@ -290,6 +290,82 @@
       const st = m.items[id] ? m.items[id].st : 0;
       return { id, p: st === 0 && fresh3 ? 3 : askPhase(st) };
     });
+  }
+
+  // ---- AKIŞ: oturum yok; her seferinde en faydalı tek cümle. İlk kullanımda orta zorluktan başlar,
+  // cevaplara göre (Elo) zorlaşır / kolaylaşır: seviye tespiti akışın kendisidir. Sonra karışım:
+  // tekrar günü gelenler, zorlandıklarına destek (aynı yapı / kelime, gerekirse önce dinle-tekrar et), yeni,
+  // ara sıra İngilizce soruya kısa cevap. recent: son sorulan kimlikler (yakın tekrar olmasın), n: kaçıncı.
+  // Dönen: { id, p, kind? } (kind: 'cevap')
+  const MIX = ['new', 'review', 'new', 'support', 'new', 'qa', 'review', 'new', 'support', 'new'];
+  function nextItem(m, catalog, today, recent, n, rnd, isQ) {
+    const byId = new Map(catalog.map(c => [c.id, c]));
+    const near = new Set((recent || []).slice(-14));
+    const calibrating = m.tn < 16; // ilk ~16 cevap: seviyeyi bul (başarı ihtimali ~%50 olanlar, yapılar dağınık)
+    const st = id => (m.items[id] ? m.items[id].st : 0);
+    const seen = Object.keys(m.items).filter(id => byId.has(id) && !near.has(id));
+    const review = seen
+      .filter(id => m.items[id].due <= today && m.items[id].last !== today)
+      .sort((a, b) => m.items[b].miss - m.items[a].miss || m.items[a].due - m.items[b].due);
+    const gf = gramFocus(m, catalog);
+    const support = seen
+      .filter(id => {
+        const x = m.items[id],
+          c = byId.get(id);
+        if (x.st >= 4 || x.last === today) return false;
+        return x.miss > 0 || (c.en && hasWeak(m, c.en)) || cellsOf(c).some(k => gf.weak.has(k));
+      })
+      .sort((a, b) => m.items[b].miss - m.items[a].miss || st(a) - st(b));
+    const target = calibrating ? 0.5 : 0.7;
+    const tested = {};
+    for (const c of catalog) if (c.g && m.items[c.id]) tested[c.g] = (tested[c.g] || 0) + 1;
+    const fresh = () =>
+      catalog
+        .filter(c => !m.items[c.id] && !near.has(c.id) && c.lvl <= m.level + 2)
+        .map(c => {
+          let cost = Math.abs(prob(m, c.id, c.lvl, 3, c.d) - target) + rnd() * 0.12;
+          if (calibrating)
+            cost += c.g ? 0.04 * (tested[c.g] || 0) : 0.15; // önce yapılar, dağınık
+          else if (c.g && gf.frontier.has(c.g)) cost -= 0.1;
+          if (c.en && hasWeak(m, c.en)) cost -= 0.08;
+          return { id: c.id, cost };
+        })
+        .sort((a, b) => a.cost - b.cost)
+        .map(x => x.id);
+    const want = calibrating
+      ? n % 6 === 5 && review.length
+        ? 'review'
+        : 'new'
+      : MIX[n % MIX.length];
+    const order = {
+      new: ['new', 'review', 'support'],
+      review: ['review', 'support', 'new'],
+      support: ['support', 'review', 'new'],
+      qa: ['qa', 'new', 'review']
+    }[want];
+    const fresh3 = !m.cefr || m.cefr.band !== 'A0' || m.cefr.plus;
+    for (const w of order) {
+      if (w === 'qa') {
+        const q = qaPick(m, catalog, 1, today, rnd, isQ || (() => false)).filter(
+          id => !near.has(id)
+        );
+        if (q.length) return { id: q[0], p: 1, kind: 'cevap' };
+      }
+      if (w === 'review' && review.length) return { id: review[0], p: askPhase(st(review[0])) };
+      if (w === 'support' && support.length) {
+        const id = support[0];
+        const x = m.items[id];
+        // Çok takılınan cümleye fazla destek: önce dinle-tekrar et
+        return { id, p: x.miss >= 2 && x.st <= 1 ? 1 : askPhase(x.st) };
+      }
+      if (w === 'new') {
+        const f = fresh();
+        if (f.length) return { id: f[0], p: fresh3 ? 3 : 1 };
+      }
+    }
+    const any = catalog.filter(c => !near.has(c.id));
+    const c = any[Math.floor(rnd() * any.length)];
+    return { id: c.id, p: askPhase(st(c.id)) };
   }
 
   // Kısa cevap soruları (İngilizce soru → İngilizce kısa cevap): karşılaşılan yapılardaki evet/hayır
@@ -683,6 +759,7 @@
     gramProfile,
     levelFromCefr,
     listenUpdate,
+    nextItem,
     qaPick,
     qaUpdate,
     placeStart,

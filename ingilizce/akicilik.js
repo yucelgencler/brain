@@ -1068,7 +1068,18 @@
     });
   }
 
-  // Koç için katalog ve cümle kimliğinden soru: [{ id, lvl, topic }]
+  // Başlangıç zorluğu (Elo, koç her cevapla düzeltir): yapının CEFR bandı + biçim (olumsuz / soru) + he/she + uzunluk.
+  // Konu cümleleri: uzunluk seviyesine göre.
+  function diffOf(it) {
+    const band = { A1: 0.5, A2: 1.5, B1: 2.5 }[it.cefr] || 1;
+    return (
+      band +
+      (it.f === '?' ? 0.3 : it.f === '-' ? 0.2 : 0) +
+      (it.who === '3s' ? 0.2 : 0) +
+      (it.lvl - 2) * 0.15
+    );
+  }
+  // Koç için katalog ve cümle kimliğinden soru: [{ id, lvl, topic, en, d, (g, f, who, cefr | olay) }]
   const CATALOG = [];
   const WHERE = new Map();
   TOPICS.forEach(t =>
@@ -1083,9 +1094,10 @@
               g: it.g,
               f: it.f,
               who: it.who,
-              cefr: it.cefr
+              cefr: it.cefr,
+              d: diffOf(it)
             }
-          : { id: it.id, lvl: it.lvl, topic: t.key, en: it.en }
+          : { id: it.id, lvl: it.lvl, topic: t.key, en: it.en, d: it.lvl - 0.5, olay: t.title }
       );
       WHERE.set(it.id, { t, i });
     })
