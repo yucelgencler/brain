@@ -211,7 +211,8 @@
   function buildSession(m, catalog, today, size, rnd) {
     const byId = new Map(catalog.map(c => [c.id, c]));
     const seen = Object.keys(m.items).filter(id => byId.has(id));
-    const due = seen.filter(id => m.items[id].due <= today);
+    // Bugün zaten çalışılan cümle aynı gün yeniden planlanmaz (sıkıcı tekrar olmasın).
+    const due = seen.filter(id => m.items[id].due <= today && m.items[id].last !== today);
     const hard = due
       .filter(id => m.items[id].miss > 0 && m.items[id].st < 4)
       .sort((a, b) => m.items[a].st - m.items[b].st || m.items[b].miss - m.items[a].miss);
@@ -282,7 +283,36 @@
       out.filter(id => !head.includes(id)),
       rnd
     );
-    return head.concat(tail).map(id => ({ id, p: askPhase(m.items[id] ? m.items[id].st : 0) }));
+    // Yeni cümle: biraz bilen için doğrudan Türkçeden (3. aşama, takılınca kademeli ipucu); bilmeden
+    // önce denemek sonraki öğrenmeyi güçlendirir (Kornell, Hays & Bjork 2009). Sıfırdan başlayan için Isın.
+    const fresh3 = !m.cefr || m.cefr.band !== 'A0' || m.cefr.plus;
+    return head.concat(tail).map(id => {
+      const st = m.items[id] ? m.items[id].st : 0;
+      return { id, p: st === 0 && fresh3 ? 3 : askPhase(st) };
+    });
+  }
+
+  // Kısa cevap soruları (İngilizce soru → İngilizce kısa cevap): karşılaşılan yapılardaki evet/hayır
+  // soruları; bugün sorulmamış olanlar, az sorulanlar önce. isQ: soru mu (kısa cevabı var mı).
+  function qaPick(m, catalog, n, today, rnd, isQ) {
+    const met = new Set(catalog.filter(c => c.g && m.items[c.id]).map(c => c.g));
+    return shuffle(
+      catalog.filter(c => c.g && c.f === '?' && met.has(c.g) && isQ(c.en)),
+      rnd
+    )
+      .filter(c => !(m.items[c.id] && m.items[c.id].qlast === today))
+      .sort((a, b) => ((m.items[a.id] || {}).qn || 0) - ((m.items[b.id] || {}).qn || 0))
+      .slice(0, n)
+      .map(c => c.id);
+  }
+  function qaUpdate(m, id, ok, today) {
+    const it =
+      m.items[id] ||
+      (m.items[id] = { st: 0, n: 0, ok: 0, miss: 0, due: today, lats: [], w: {}, p3ok: 0 });
+    it.qn = (it.qn || 0) + 1;
+    if (ok) it.qok = (it.qok || 0) + 1;
+    it.qlast = today;
+    return it;
   }
 
   // Zorlandığın yapılar (açılış kalıbı): en az 2 cümlede, ortalama basamak < 2,5, cümle başına takılma ≥ 0,5.
@@ -653,6 +683,8 @@
     gramProfile,
     levelFromCefr,
     listenUpdate,
+    qaPick,
+    qaUpdate,
     placeStart,
     placeBlock,
     levelStatus,

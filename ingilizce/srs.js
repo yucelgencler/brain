@@ -340,7 +340,54 @@
     return best;
   }
 
+  // ---- İngilizce soruya kısa cevap: "Does she like tea?" → "Yes, she does." / "No, she doesn't."
+  // Evet/hayır soruları için; yardımcı fiil ve özne sorudan çıkarılır. Wh- sorularında null.
+  const NEG = {
+    do: "don't",
+    does: "doesn't",
+    did: "didn't",
+    can: "can't",
+    will: "won't",
+    should: "shouldn't",
+    is: "isn't",
+    are: "aren't",
+    was: "wasn't",
+    were: "weren't",
+    have: "haven't",
+    has: "hasn't"
+  };
+  const SUBJ = {
+    you: ['I', 'we'],
+    i: ['you'],
+    he: ['he'],
+    she: ['she'],
+    it: ['it'],
+    we: ['we', 'you'],
+    they: ['they']
+  };
+  function shortAnswers(q) {
+    const w = q
+      .replace(/[?.!,]/g, '')
+      .trim()
+      .split(/\s+/);
+    const aux = (w[0] || '').toLowerCase();
+    if (!NEG[aux] || !w[1]) return null;
+    const subs = SUBJ[w[1].toLowerCase()] || ['it'];
+    const out = [];
+    for (const S of subs) {
+      // be: you → I am / I was; I → you are / you were
+      let a = aux;
+      if (S === 'I' && (aux === 'are' || aux === 'were')) a = aux === 'are' ? 'am' : 'was';
+      if (S === 'you' && (aux === 'is' || aux === 'was') && w[1].toLowerCase() === 'i')
+        a = aux === 'is' ? 'are' : 'were';
+      out.push(`Yes, ${S} ${a}.`);
+      out.push(a === 'am' ? "No, I'm not." : `No, ${S} ${NEG[a] || a + ' not'}.`);
+    }
+    return out;
+  }
+
   return {
+    shortAnswers,
     dayOf,
     match,
     best,

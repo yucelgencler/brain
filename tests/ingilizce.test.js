@@ -164,7 +164,47 @@ test('koç: bugünkü antrenman — önce zorlandıkların, sonra tekrar, yeni, 
   assert.ok(!s.some(x => x.id === l1[4].id), 'tekrar günü gelmemiş olan yok');
   const stretch = s.filter(x => cat.find(c => c.id === x.id).lvl === 2);
   assert.strictEqual(stretch.length, 2, 'bir üst seviyeden iki zorlama');
-  assert.ok(s.every(x => x.p === C.askPhase(m.items[x.id] ? m.items[x.id].st : 0)));
+  // Yeni cümleler doğrudan Türkçeden (3. aşama); görülenler basamağına göre
+  assert.ok(
+    s.every(x => {
+      const st = m.items[x.id] ? m.items[x.id].st : 0;
+      return x.p === (st === 0 ? 3 : C.askPhase(st));
+    })
+  );
+  // Sıfırdan başlayan için yeni cümle Isın (1. aşama)
+  m.cefr = { band: 'A0', plus: false };
+  const z = C.buildSession(m, cat, 11, 8, R.rng(5));
+  assert.ok(z.filter(x => !m.items[x.id]).every(x => x.p === 1));
+  // Bugün çalışılan cümle aynı gün yeniden planlanmaz
+  C.update(m, l1[2].id, 2, { ok: true }, 11);
+  assert.ok(!C.buildSession(m, cat, 11, 14, R.rng(5)).some(x => x.id === l1[2].id));
+});
+
+test('kısa cevap: İngilizce soruya Yes/No + özne + yardımcı fiil', () => {
+  assert.deepStrictEqual(R.shortAnswers('Does she like tea?'), [
+    'Yes, she does.',
+    "No, she doesn't."
+  ]);
+  assert.ok(R.shortAnswers('Are you busy?').includes("No, I'm not."));
+  assert.ok(R.shortAnswers('Can I open the window?').includes('Yes, you can.'));
+  assert.ok(R.shortAnswers('Is the hotel near?').includes("No, it isn't."));
+  assert.ok(R.shortAnswers('Were you at work?').includes('Yes, I was.'));
+  assert.strictEqual(R.shortAnswers('What will you do if it rains?'), null);
+  assert.strictEqual(R.best(['yes she does like tea'], 'Yes, she does.').score, 1);
+  const m = C.blank();
+  const cat = FL.CATALOG;
+  const tea = cat.find(c => c.en === 'Does she like tea?');
+  C.update(m, cat.find(c => c.en === 'He plays football.').id, 3, { ok: true }, 1);
+  const q = C.qaPick(m, cat, 3, 2, R.rng(1), en => !!R.shortAnswers(en));
+  assert.ok(
+    q.length === 3 && q.every(id => cat.find(c => c.id === id).g === 'ps'),
+    'karşılaşılan yapıdan'
+  );
+  C.qaUpdate(m, tea.id, true, 2);
+  assert.ok(
+    !C.qaPick(m, cat, 9, 2, R.rng(1), en => !!R.shortAnswers(en)).includes(tea.id),
+    'aynı gün yeniden yok'
+  );
 });
 
 test('koç: seviye testi — yapı merdiveni, CEFR tahmini, erken durma', () => {

@@ -411,6 +411,25 @@
     const items = (plan || coachPlan())
       .map((x, n) => FL.itemFor(x.id, x.p, today() + n))
       .filter(Boolean);
+    if (!plan && items.length >= 4) {
+      const qa = CO.qaPick(
+        S.coach,
+        FL.CATALOG,
+        Math.round(items.length / 4),
+        today(),
+        rnd,
+        en => !!R.shortAnswers(en)
+      )
+        .map(qaItem)
+        .filter(Boolean);
+      qa.forEach((q, k) =>
+        items.splice(
+          Math.min(items.length, 2 + Math.round(((k + 1) * items.length) / (qa.length + 1))),
+          0,
+          q
+        )
+      );
+    }
     if (!items.length)
       return toast(
         plan ? 'Bu listede çalışılacak cümle yok.' : 'Bugünlük çalışılacak cümle kalmadı.'
@@ -670,7 +689,14 @@
             topic: F.topic.key,
             phase: F.phase,
             i: F.i,
-            items: F.items.map(x => [x.t, x.p, x.k, x.retry ? x.rep || 1 : 0, x.fresh ? 1 : 0]),
+            items: F.items.map(x => [
+              x.t,
+              x.p,
+              x.k,
+              x.retry ? x.rep || 1 : 0,
+              x.ladder ? 1 : 0,
+              x.kind === 'cevap' ? x.base : 0
+            ]),
             res: F.res
           }
         : null;
@@ -681,9 +707,11 @@
     if (!F) {
       const r = S.flu.resume;
       if (r) {
-        const items = r.items.map(([t, p, k, re, fr]) => {
+        const items = r.items.map(([t, p, k, re, ld, qa]) => {
+          if (qa) return qaItem(qa);
           const x = topicOf(t) && FL.itemAt(topicOf(t), p, k);
-          if (x && re) Object.assign(x, { retry: true, rep: re, fresh: !!fr });
+          if (x && re) Object.assign(x, { retry: true, rep: re });
+          if (x && ld) x.ladder = true;
           return x;
         });
         const head = r.mode === 'coach' ? COACH_T : null;
@@ -779,7 +807,7 @@
     F.msg = '';
     const itL = F.items[F.i];
     const lang = itL.kind === 'anla' ? 'tr-TR' : 'en-US';
-    const expect = (itL.kind === 'anla' ? [] : [itL.target])
+    const expect = (itL.kind === 'anla' ? [] : itL.kind === 'cevap' ? itL.answers : [itL.target])
       .concat(itL.alt || [])
       .flatMap(t => ((itL.p || F.phase) === 3 ? [t].concat(R.genderAlts(t)) : [t]));
     MIC.listen(
@@ -821,6 +849,21 @@
             F.firstOk = F.ok;
             F.firstMiss = [];
             F.firstHeard = F.ok ? null : mr.said;
+          }
+          return reveal();
+        }
+        if (it.kind === 'cevap') {
+          F.heard = it.answers
+            .map(t => R.best(alts, t))
+            .reduce((a, b) => (b.score > a.score ? b : a));
+          F.ok = F.heard.score >= 0.8;
+          F.lastHeard = (alts && alts[0]) || '';
+          F.lastScore = Math.round(F.heard.score * 100) / 100;
+          F.tries++;
+          if (F.firstOk == null) {
+            F.firstOk = F.ok;
+            F.firstMiss = [];
+            F.firstHeard = F.ok ? null : F.lastHeard;
           }
           return reveal();
         }
@@ -887,6 +930,7 @@
     if (it.kind) {
       // Anla / Tekrar et: doğrusu gösterilir (anlamı sesli), yeniden dinlenmez
       if (it.kind === 'anla' && hands()) TTS.say(it.tr, false, null, 'tr');
+      if (it.kind === 'cevap') TTS.say(`${it.answers[0]} ${it.answers[1]}`);
       return setTimeout(() => F && F.seq === seq && next(), 2600);
     }
     if (F.mode === 'place') return setTimeout(() => F && F.seq === seq && next(), 2200);
@@ -966,6 +1010,11 @@
       F.ei.push({ n: it.n, ok: good });
       return null;
     }
+    if (it && it.kind === 'cevap') {
+      CO.qaUpdate(S.coach, it.base, good, today());
+      save();
+      return null;
+    }
     if (it && it.kind === 'anla') {
       CO.listenUpdate(S.coach, it.base, good, today(), it.target);
       if (F.anla) F.anla.push({ g: it.g, f: it.f, ok: good });
@@ -1023,15 +1072,15 @@
   // - bir cümle turda en fazla 3 kez tekrar gelir.
   function reinforce(it, good, r) {
     const rep = it.rep || 0;
-    if (!it.base || rep >= 3) return;
+    // Bir cümle turda en fazla iki kez gelir (bir tekrar): sıkıcı tekrar olmasın.
+    if (!it.base || rep >= 1) return;
     const put = (gap, x) =>
       F.items.splice(
         Math.min(F.i + 1 + gap, F.items.length),
         0,
         Object.assign(x, { retry: true, rep: rep + 1 })
       );
-    if (!good) return put(2, Object.assign({}, it));
-    if (it.retry && rep === 1) return put(5, Object.assign({}, it));
+    if (!good) return put(3, Object.assign({}, it));
     // Ardışık yeniden öğrenme: yeni cümle doğru tekrar edilince birkaç cümle sonra bakmadan (2. aşama),
     // o da doğruysa Türkçesinden (3. aşama) gelir; bunlar kaydedilir, cümle aynı turda basamak atlar.
     const ph = it.p || F.phase;
@@ -1292,6 +1341,14 @@
     else go();
   }
 
+  const KIND_NAME = { cevap: '💬 Cevap ver', anla: '🎧 Anla', ei: '🎧 Tekrar et' };
+  // Kısa cevap görevi: İngilizce soru → İngilizce kısa cevap (Yes, she does. / No, she doesn't.)
+  function qaItem(id) {
+    const x = FL.itemFor(id, 1);
+    const ans = x && R.shortAnswers(x.target);
+    return ans && Object.assign(x, { kind: 'cevap', p: 1, answers: ans });
+  }
+
   // Seviye testi başlığı: ısınma · yapı · anlama · tekrar et
   function placeLabel() {
     const it = F.items[F.i] || {};
@@ -1319,7 +1376,16 @@
       if (res) {
         main = it.kind === 'ei' && F.heard ? heardWords : esc(it.show);
         mainCls = F.ok ? 'ok' : 'checked';
-        sub = it.kind === 'anla' ? esc(it.tr) : '';
+        sub =
+          it.kind === 'anla'
+            ? esc(it.tr)
+            : it.kind === 'cevap'
+              ? `${esc(it.answers[0])} / ${esc(it.answers[1])}`
+              : '';
+        if (it.kind === 'cevap') cue = esc(it.tr);
+      } else if (it.kind === 'cevap') {
+        main = esc(it.show);
+        sub = 'İngilizce kısa cevap ver: Yes, … / No, …';
       } else {
         main = '🎧';
         sub = it.kind === 'anla' ? 'Dinle, Türkçe anlamını söyle' : 'Dinle, aynen tekrar et';
@@ -1381,7 +1447,7 @@
     const pct = Math.round((F.i / F.items.length) * 100);
     $app.innerHTML = `
       <header class="top flu-top"><a class="btn ghost" href="#" aria-label="Turu bırak; kaldığın yerden devam edebilirsin">✕</a>
-        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? placeLabel() : `${P.n}. ${P.name} · ${F.i + 1}/${F.items.length}`}</span>
+        <span class="muted small">${F.topic.emoji} ${esc(F.topic.title)} · ${F.mode === 'place' ? placeLabel() : `${KIND_NAME[it.kind] || `${P.n}. ${P.name}`} · ${F.i + 1}/${F.items.length}`}</span>
         <button class="btn ghost fs-btn" data-fx="fs" aria-label="Yazı boyu: ${FS_NAME[S.settings.fs || 1]}">A<small>${(S.settings.fs || 1) > 1 ? '+'.repeat(FS.indexOf(S.settings.fs)) : ''}</small></button></header>
       <div class="prog" aria-hidden="true"><i style="width:${pct}%"></i></div>
       <section class="flu-stage" aria-live="polite">

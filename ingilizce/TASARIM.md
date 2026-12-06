@@ -55,11 +55,13 @@ Sonuç: yapı yapı ve biçim biçim profil, yapı başına "duyunca anladı", e
 Tek düğme; süre 5 / 10 / 15 dakika (≈ 8 / 14 / 20 cümle). Koç kurar:
 
 1. **Zorlandıkların**: tekrar günü gelmiş, takılınmış cümleler (en fazla yaklaşık üçte biri).
-2. **Oturmakta olanlar**: tekrar günü gelmiş diğer cümleler.
-3. **Yeni**: kendi seviyesinden.
-4. **Zorlama**: 1–2 cümle bir üst seviyeden.
+2. **Pekiştirme**: zayıf kelime ya da zorlanılan yapı içeren cümleler.
+3. **Oturmakta olanlar**: tekrar günü gelmiş diğer cümleler.
+4. **Yeni**: kendi seviyesinden; biraz bilen için **doğrudan Türkçeden** (takılınca kademeli ipucu; bilmeden önce denemek sonraki öğrenmeyi güçlendirir, Kornell, Hays & Bjork 2009). Sıfırdan başlayan için Isın → Hatırla → Çıkar.
+5. **Zorlama**: 1–2 cümle bir üst seviyeden.
+6. **Cevap ver** (yaklaşık dörtte biri): İngilizce evet/hayır sorusuna İngilizce kısa cevap ("Does she like tea?" → "Yes, she does. / No, she doesn't."); karşılaşılan yapılardan, yardımcı fiil seçimini çalıştırır.
 
-Konular karışık; her cümlenin aşaması basamağına göre seçilir. Hedef başarı yaklaşık %80: çok kolay öğretmez, çok zor yıldırır.
+Sıkıcı tekrar olmasın: bir cümle turda en fazla iki kez gelir; aynı gün çalışılan cümle yeniden planlanmaz. Hedef başarı yaklaşık %80: çok kolay öğretmez, çok zor yıldırır.
 
 ## 4. Seviyeler
 
