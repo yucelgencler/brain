@@ -1,8 +1,0 @@
-{
-  "appId": "io.github.yucelgencler.hizlikonusma",
-  "appName": "Hızlı Konuşma",
-  "webDir": "www",
-  "ios": {
-    "contentInset": "never"
-  }
-}
